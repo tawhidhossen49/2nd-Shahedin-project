@@ -260,11 +260,27 @@ function auth_password(stdClass $b): array
         if ($user && q('SELECT 1 FROM admins WHERE id = ?', [$user['id']])->fetchColumn()) security_event('admin_password_failed', $user['id'], $email);
         throw new ApiError('Invalid login credentials', 400, 'invalid_credentials');
     }
-    // An admin's password alone opens nothing: the second step is a code from their
-    // authenticator app, or (the first time) the one-time setup code a main admin gave them.
-    $admin = q('SELECT id, totp_secret FROM admins WHERE id = ?', [$user['id']])->fetch();
+    // An admin's password alone opens nothing. The second step is an SMS code to their own
+    // number, or a code from their authenticator app, or (first time, app only) a setup code.
+    // A computer the admin chose to remember skips the second step for 30 days.
+    $admin = q('SELECT id, totp_secret, mfa_phone FROM admins WHERE id = ?', [$user['id']])->fetch();
     if ($admin) {
         security_event('admin_password_ok', $user['id'], $email);
+        if (device_trusted($user['id'], isset($b->device_token) ? (string)$b->device_token : null)) {
+            security_event('admin_login', $user['id'], $email, 'remembered computer');
+            security_alert("Admin login: $email", "The admin account $email just logged in to the Shahedin admin panel (from a remembered computer).");
+            return start_session($user['id'], 2);
+        }
+        if ($admin['mfa_phone']) {
+            try {
+                send_admin_code($user['id'], $admin['mfa_phone'], 'login');
+            } catch (ApiError $e) {
+                // Logged in again within 30 seconds: the code just sent still works.
+                $live = q('SELECT 1 FROM admin_codes WHERE user_id = ? AND purpose = ? AND expires_at > UTC_TIMESTAMP(6)', [$user['id'], 'login'])->fetchColumn();
+                if ($e->codeName !== 'over_sms_send_rate_limit' || !$live) throw $e;
+            }
+            return ['mfa_required' => 'sms', 'mfa_token' => mfa_ticket($user['id']), 'phone_hint' => mask_phone($admin['mfa_phone'])];
+        }
         return ['mfa_required' => $admin['totp_secret'] ? 'totp' : 'setup', 'mfa_token' => mfa_ticket($user['id'])];
     }
     return start_session($user['id']);
@@ -300,8 +316,19 @@ function auth_mfa_verify(stdClass $b): array
     $uid = mfa_ticket_user((string)($b->mfa_token ?? ''));
     if (!$uid) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
     if (too_many_failures("mfa:$uid", 5)) throw new ApiError('Too many wrong codes. Please wait 15 minutes.', 429, 'over_request_rate_limit');
-    $a = q('SELECT id, email, totp_secret, totp_pending, totp_last_step FROM admins WHERE id = ?', [$uid])->fetch();
+    $a = q('SELECT id, email, totp_secret, totp_pending, totp_last_step, mfa_phone FROM admins WHERE id = ?', [$uid])->fetch();
     if (!$a) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
+
+    if ($a['mfa_phone']) {
+        // SMS code: 5 tries, 5 minutes, used once (security.php).
+        if (!check_admin_code($uid, 'login', (string)($b->code ?? ''))) {
+            q('INSERT INTO auth_failures (scope) VALUES (?)', ["mfa:$uid"]);
+            security_event('mfa_failed', $uid, $a['email'], 'sms');
+            throw new ApiError('That code is not right, or it has expired. Check the newest SMS, or ask for a new code.', 403, 'mfa_invalid');
+        }
+        return finish_admin_login($uid, $a['email'], $b);
+    }
+
     $enrolling = !$a['totp_secret'];
     $secret = totp_decrypt($enrolling ? $a['totp_pending'] : $a['totp_secret']);
     $step = $secret ? totp_match($secret, (string)($b->code ?? '')) : null;
@@ -318,9 +345,31 @@ function auth_mfa_verify(stdClass $b): array
     } else {
         q('UPDATE admins SET totp_last_step = ? WHERE id = ?', [$step, $uid]);
     }
-    security_event('admin_login', $uid, $a['email']);
-    security_alert("Admin login: {$a['email']}", "The admin account {$a['email']} just logged in to the Shahedin admin panel.");
-    return start_session($uid, 2);
+    return finish_admin_login($uid, $a['email'], $b);
+}
+
+/** The second step passed: an admin login, an alert, and (if asked) this computer remembered for 30 days. */
+function finish_admin_login(string $uid, string $email, stdClass $b): array
+{
+    security_event('admin_login', $uid, $email);
+    security_alert("Admin login: $email", "The admin account $email just logged in to the Shahedin admin panel.");
+    $session = start_session($uid, 2);
+    if (!empty($b->remember)) {
+        $session['device_token'] = trust_device($uid);
+        security_event('device_remembered', $uid, $email);
+    }
+    return $session;
+}
+
+/** "Send the code again" on the SMS step. */
+function auth_mfa_resend(stdClass $b): array
+{
+    $uid = mfa_ticket_user((string)($b->mfa_token ?? ''));
+    if (!$uid) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
+    $phone = q('SELECT mfa_phone FROM admins WHERE id = ?', [$uid])->fetchColumn();
+    if (!$phone) throw new ApiError('This account uses an authenticator app, not SMS.', 400, 'not_sms');
+    send_admin_code($uid, $phone, 'login');
+    return ['sent' => true, 'phone_hint' => mask_phone($phone)];
 }
 
 /* ---------------- the logged-in user ---------------- */

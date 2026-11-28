@@ -55,6 +55,7 @@ switch ("$method $path") {
     case 'POST /auth/token':      send_json(auth_password(request_json()));
     case 'POST /auth/mfa':        send_json(auth_mfa_verify(request_json()));      // admin two-step code
     case 'POST /auth/mfa/setup':  send_json(auth_mfa_setup(request_json()));       // first-time setup with a setup code
+    case 'POST /auth/mfa/resend': send_json(auth_mfa_resend(request_json()));      // send the SMS code again
     case 'GET /auth/user':        send_json(auth_get_user());
     case 'PUT /auth/user':        send_json(auth_update_user(request_json()));
     case 'POST /auth/logout':     send_json(auth_logout());

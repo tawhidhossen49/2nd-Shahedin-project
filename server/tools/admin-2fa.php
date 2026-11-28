@@ -5,6 +5,7 @@
  *   php admin-2fa.php status
  *   php admin-2fa.php setup <email>                 a new one-time setup code (72 hours)
  *   php admin-2fa.php setup <email> --new-password  ...and a new random password
+ *   php admin-2fa.php phone <email> <01XXXXXXXXX|none>  codes by SMS to this number (none = back to the app)
  *
  * Making a setup code wipes that admin's old authenticator and ends their admin logins.
  * The admin then logs in with email + password + setup code, scans the QR code, and
@@ -16,15 +17,29 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require getenv('HOME') . '/shahedin-app/bootstrap.php';
 require getenv('HOME') . '/shahedin-app/totp.php';
 require getenv('HOME') . '/shahedin-app/security.php';
+require getenv('HOME') . '/shahedin-app/auth.php';
 require getenv('HOME') . '/shahedin-app/rest.php';
 require getenv('HOME') . '/shahedin-app/rpc.php';
 
 $cmd = $argv[1] ?? '';
 if ($cmd === 'status') {
-    foreach (q("SELECT a.email, a.role, (a.totp_secret IS NOT NULL) on2fa, a.setup_code_expires, u.last_sign_in_at FROM admins a JOIN users u ON u.id = a.id ORDER BY a.created_at") as $r) {
-        printf("  %-34s %-8s two-step: %-3s %s\n", $r['email'], $r['role'], $r['on2fa'] ? 'on' : 'off',
-            !$r['on2fa'] && $r['setup_code_expires'] ? '(setup code valid until ' . $r['setup_code_expires'] . ' UTC)' : '');
+    foreach (q("SELECT a.email, a.role, (a.totp_secret IS NOT NULL) on2fa, a.mfa_phone, a.setup_code_expires FROM admins a ORDER BY a.created_at") as $r) {
+        $how = $r['mfa_phone'] ? 'SMS ' . mask_phone($r['mfa_phone']) : ($r['on2fa'] ? 'app' : 'not set up');
+        printf("  %-34s %-8s %-16s %s\n", $r['email'], $r['role'], $how,
+            !$r['mfa_phone'] && !$r['on2fa'] && $r['setup_code_expires'] ? '(setup code valid until ' . $r['setup_code_expires'] . ' UTC)' : '');
     }
+    exit;
+}
+if ($cmd === 'phone' && !empty($argv[2]) && !empty($argv[3])) {
+    $email = strtolower(trim($argv[2]));
+    $id = q('SELECT id FROM admins WHERE email = ?', [$email])->fetchColumn();
+    if (!$id) { fwrite(STDERR, "no admin with that email\n"); exit(1); }
+    $phone = $argv[3] === 'none' ? null : normalize_phone($argv[3]);
+    if ($argv[3] !== 'none' && !$phone) { fwrite(STDERR, "not a Bangladeshi mobile number\n"); exit(1); }
+    q('UPDATE admins SET mfa_phone = ? WHERE id = ?', [$phone, $id]);
+    q('DELETE FROM trusted_devices WHERE user_id = ?', [$id]);
+    security_event('admin_phone_changed', $id, $email, ($phone ? mask_phone($phone) : 'removed') . ' by server tool');
+    echo "$email: codes " . ($phone ? 'by SMS to ' . mask_phone($phone) : 'from the authenticator app') . "\n";
     exit;
 }
 if ($cmd === 'setup' && !empty($argv[2])) {

@@ -31,7 +31,7 @@ const EMBEDS = [
  * keeps for itself. To the API they simply do not exist.
  */
 const HIDDEN_COLS = [
-    'admins' => ['totp_secret', 'totp_pending', 'totp_last_step', 'setup_code_hash', 'setup_code_expires'],
+    'admins' => ['totp_secret', 'totp_pending', 'totp_last_step', 'setup_code_hash', 'setup_code_expires', 'mfa_phone'],
     'orders' => ['bkash_signature', 'meta_fbp', 'meta_fbc'],
 ];
 
@@ -40,7 +40,7 @@ function column_types(): array
 {
     static $types = null;
     if ($types !== null) return $types;
-    $cacheKey = 'shahedin_types_v3';
+    $cacheKey = 'shahedin_types_v4';
     if (function_exists('apcu_fetch')) {
         $cached = apcu_fetch($cacheKey, $ok);
         if ($ok) return $types = $cached;

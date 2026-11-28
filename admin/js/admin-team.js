@@ -61,7 +61,10 @@
           <h2>Team members</h2>
           <p>Everyone who can log in to this admin panel.</p>
         </div>
-        <button class="btn btn-primary" id="addMemberBtn">+ Add a team member</button>
+        <span>
+          <button class="btn btn-ghost" id="changePwBtn">Change my password</button>
+          <button class="btn btn-primary" id="addMemberBtn">+ Add a team member</button>
+        </span>
       </div>
       <div id="teamTableWrap"><div class="loading-row"><div class="spinner"></div> Loading team…</div></div>
     </div>`;
@@ -71,9 +74,10 @@
   const displayName = (m) => m.full_name || (m.email || "").split("@")[0] || "(no name)";
   const mainCount = () => team.filter((m) => m.role === "main").length;
 
-  let twoStep = {};   // admin id -> two-step login switched on (declared before the first loadTeam)
+  let twoStep = {};   // admin id -> { method: "sms" | "app" | null, phone_hint } (declared before the first loadTeam)
 
   document.getElementById("addMemberBtn").addEventListener("click", () => openModal(null));
+  document.getElementById("changePwBtn").addEventListener("click", changeMyPassword);
   await loadTeam();
 
   async function loadTeam() {
@@ -82,18 +86,77 @@
     team = data || [];
     const st = await c.rpc("admin_2fa_status", {});
     twoStep = {};
-    (st.data || []).forEach((r) => { twoStep[r.id] = !!r.enabled; });
+    (st.data || []).forEach((r) => { twoStep[r.id] = r; });
     renderTable();
   }
 
-  /* Adding, promoting, removing an admin or resetting their two-step login needs a fresh
-     code from YOUR authenticator app: a stolen login alone cannot change who is an admin. */
-  function askCode(what) {
-    const v = prompt(`To ${what}, type the current 6-digit code from your authenticator app:`);
+  /* Adding, promoting, removing an admin, changing their number or password needs a fresh
+     code: by SMS to YOUR phone, or from your authenticator app. A stolen login alone cannot
+     change who is an admin. */
+  async function askCode(what) {
+    const { data, error } = await c.rpc("admin_stepup_send", {});
+    if (error) { Admin.toast(rpcMessage(error, "Couldn't send a code."), true); return null; }
+    const v = data && data.method === "sms"
+      ? prompt(`To ${what}, type the 6-digit code we just sent by SMS to ${data.phone_hint}:`)
+      : prompt(`To ${what}, type the current 6-digit code from your authenticator app:`);
     if (v === null) return null;
     const code = v.replace(/\D/g, "");
     if (code.length !== 6) { Admin.toast("The code has 6 digits. Please try again.", true); return null; }
     return code;
+  }
+
+  function methodBadge(m) {
+    const st = twoStep[m.id] || {};
+    if (st.method === "sms") return `<span class="badge badge-main">SMS</span> <span class="row-sub">${esc(st.phone_hint || "")}</span>`;
+    if (st.method === "app") return '<span class="badge badge-main">App</span>';
+    return '<span class="badge badge-limited">Not set up</span>';
+  }
+
+  /* A forgotten password: a new random one, shown once. */
+  async function resetPassword(id, btn) {
+    const m = team.find((x) => x.id === id);
+    if (!m) return;
+    if (!confirm(`Make a new password for ${displayName(m)}?\n\nTheir old password stops working and they are logged out everywhere.`)) return;
+    const code = await askCode("reset a password");
+    if (!code) return;
+    btn.disabled = true;
+    const { data, error } = await c.rpc("admin_reset_password", { p_admin_id: id, p_totp: code });
+    btn.disabled = false;
+    if (error) { Admin.toast(rpcMessage(error, "Couldn't reset the password."), true); return; }
+    prompt(`New password for ${displayName(m)}. Copy it now, it is shown only once, and give it to them privately:`, data.password);
+  }
+
+  /* The number their SMS codes go to. */
+  async function setPhone(id, btn) {
+    const m = team.find((x) => x.id === id);
+    if (!m) return;
+    const now = (twoStep[id] || {}).phone_hint;
+    const v = prompt(`Mobile number for ${displayName(m)}'s login codes (01XXXXXXXXX).${now ? `\nNow: ${now}.` : ""}\nLeave empty to use an authenticator app instead.`, "");
+    if (v === null) return;
+    const code = await askCode("change a phone number");
+    if (!code) return;
+    btn.disabled = true;
+    const { data, error } = await c.rpc("admin_set_phone", { p_admin_id: id, p_phone: v.trim(), p_totp: code });
+    btn.disabled = false;
+    if (error) { Admin.toast(rpcMessage(error, "Couldn't save the number."), true); return; }
+    Admin.toast(data.phone_hint ? `Codes for ${displayName(m)} now go to ${data.phone_hint}.` : `${displayName(m)} now uses an authenticator app.`);
+    await loadTeam();
+  }
+
+  /* Your own password: current one, new one (twice), then a code. */
+  async function changeMyPassword() {
+    const current = prompt("Your current password:");
+    if (current === null) return;
+    const next = prompt("New password (at least 12 characters, used nowhere else).\nTip: three or four random words, like Mango-River-Cycle-7.");
+    if (next === null) return;
+    if (next.length < 12) { Admin.toast("The new password must be at least 12 characters.", true); return; }
+    const again = prompt("Type the new password once more:");
+    if (again !== next) { Admin.toast("The two new passwords are not the same. Nothing was changed.", true); return; }
+    const code = await askCode("change your password");
+    if (!code) return;
+    const { error } = await c.rpc("admin_change_password", { p_current: current, p_new: next, p_totp: code });
+    if (error) { Admin.toast(rpcMessage(error, "Couldn't change the password."), true); return; }
+    Admin.toast("Password changed. Your other logins and remembered computers were logged out.");
   }
 
   /* The one-time setup code a new (or reset) admin needs, shown once to copy. */
@@ -110,7 +173,7 @@
     const m = team.find((x) => x.id === id);
     if (!m) return;
     if (!confirm(`Make a new two-step setup code for ${displayName(m)}?\n\nTheir current authenticator code stops working and they are logged out of the admin panel until they set it up again.`)) return;
-    const code = askCode("reset their two-step login");
+    const code = await askCode("reset their two-step login");
     if (!code) return;
     btn.disabled = true;
     const { data, error } = await c.rpc("admin_new_setup_code", { p_admin_id: id, p_totp: code });
@@ -144,11 +207,13 @@
               </td>
               <td>${m.role === "main" ? '<span class="badge badge-main">Main admin</span>' : '<span class="badge badge-limited">Limited access</span>'}</td>
               <td>${accessSummary(m)}</td>
-              <td>${twoStep[m.id] ? '<span class="badge badge-main">On</span>' : '<span class="badge badge-limited">Not set up</span>'}</td>
+              <td>${methodBadge(m)}</td>
               <td>
                 <div class="row-actions">
                   <button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(m.id)}">Change access</button>
-                  ${isMe ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-setup="${esc(m.id)}">New setup code</button>`}
+                  ${isMe ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-phone="${esc(m.id)}">Phone number</button>`}
+                  ${isMe ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-resetpw="${esc(m.id)}">Reset password</button>`}
+                  ${isMe || (twoStep[m.id] || {}).method === "sms" ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-setup="${esc(m.id)}">New setup code</button>`}
                   ${isMe ? "" : `<button type="button" class="btn btn-danger btn-sm" data-remove="${esc(m.id)}">Remove</button>`}
                 </div>
               </td>
@@ -160,6 +225,8 @@
     wrap.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openModal(b.dataset.edit)));
     wrap.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => removeMember(b.dataset.remove, b)));
     wrap.querySelectorAll("[data-setup]").forEach((b) => b.addEventListener("click", () => newSetupCode(b.dataset.setup, b)));
+    wrap.querySelectorAll("[data-phone]").forEach((b) => b.addEventListener("click", () => setPhone(b.dataset.phone, b)));
+    wrap.querySelectorAll("[data-resetpw]").forEach((b) => b.addEventListener("click", () => resetPassword(b.dataset.resetpw, b)));
   }
 
   /* Postgres raises these with a sentence written for the person reading it
@@ -177,7 +244,7 @@
     }
     if (!confirm(`Remove ${displayName(m)} (${m.email}) from the admin panel?\n\nThey will no longer be able to log in here. Nothing they added is deleted, and you can add them again later.`)) return;
 
-    const code = askCode("remove an admin");
+    const code = await askCode("remove an admin");
     if (!code) return;
     btn.disabled = true;
     const { error } = await c.rpc("admin_remove", { p_admin_id: id, p_totp: code });
@@ -221,6 +288,11 @@
                 <span class="hint">Shown in this list so you know who is who.</span>
               </div>
               ${m ? "" : `
+              <div class="form-field">
+                <label for="t_phone">Mobile number for login codes</label>
+                <input type="tel" id="t_phone" autocomplete="off" placeholder="01XXXXXXXXX">
+                <span class="hint">Their 6-digit login codes come here by SMS. Leave empty and they set up an authenticator app with a one-time setup code instead.</span>
+              </div>
               <div class="form-field full">
                 <label for="t_password">Password for them <span class="req">mandatory</span></label>
                 <div class="password-row">
@@ -333,7 +405,7 @@
     if (role === "main" && (!existing || existing.role !== "main") &&
         !confirm("Make this person a MAIN admin?\n\nThey will be able to open every page, and add or remove team members — including you.")) return;
 
-    const totp = askCode(existing ? "change an admin's access" : "add an admin");
+    const totp = await askCode(existing ? "change an admin's access" : "add an admin");
     if (!totp) return;
 
     const original = btn.textContent;
@@ -351,7 +423,8 @@
       } else {
         const email = document.getElementById("t_email").value.trim().toLowerCase();
         const password = document.getElementById("t_password").value;
-        const added = await addMember({ email, password, name, role, permissions, totp });
+        const phone = (document.getElementById("t_phone") || {}).value || "";
+        const added = await addMember({ email, password, name, role, permissions, totp, phone: phone.trim() });
         if (!added) { done(); return; }
       }
       close();
@@ -367,14 +440,16 @@
      which. Try to create a login. If the email already has one, ask before
      turning that existing login into an admin -- its password is theirs and
      is left alone. Returns true when someone was added. */
-  async function addMember({ email, password, name, role, permissions, totp }) {
+  async function addMember({ email, password, name, role, permissions, totp, phone }) {
     const { data, error } = await c.functions.invoke("admin-users", {
-      body: { email, password, full_name: name, role, permissions, totp },
+      body: { email, password, full_name: name, role, permissions, totp, phone },
     });
 
     if (!error) {
       if (data && data.setup_code) showSetupCode(name || email, data.setup_code);
-      Admin.toast(`${name || email} was added. Give them the password and the setup code.`);
+      Admin.toast(data && data.setup_code
+        ? `${name || email} was added. Give them the password and the setup code.`
+        : `${name || email} was added. Give them the password; their login codes come by SMS.`);
       return !!data;
     }
 
@@ -390,7 +465,7 @@
     if (body && body.code === "exists") {
       if (!confirm(`${email} already has a login on the site.\n\nGive that login admin access? Their existing password stays the same — the one you typed here is not used.`)) return false;
       const res = await c.rpc("admin_add_existing", {
-        p_email: email, p_full_name: name || null, p_role: role, p_permissions: permissions, p_totp: totp,
+        p_email: email, p_full_name: name || null, p_role: role, p_permissions: permissions, p_totp: totp, p_phone: phone,
       });
       if (res.error) throw new Error(rpcMessage(res.error, "Couldn't add that person."));
       if (res.data && res.data.setup_code) showSetupCode(name || email, res.data.setup_code);

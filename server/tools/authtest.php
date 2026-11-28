@@ -185,8 +185,74 @@ try {
     ok($attempts === 5, "20 parallel guesses used exactly 5 tries (no race past the limit): $attempts");
     $r = api('POST', '/auth/verify', ['phone' => $otpPhone, 'token' => $code]);
     ok($r['status'] === 403, 'after 5 tries even the right code is refused');
+
+    echo "SMS codes, remembered computers, passwords\n";
+    $sink = ((array)(config('sms_sink') ?? []))[0] ?? null;
+    ok($sink !== null, 'config sms_sink names a test number that is never texted');
+    $smsId = uid(); $smsEmail = 'authtest-sms@example.invalid';
+    q('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [$smsId, $smsEmail, password_hash($PW, PASSWORD_BCRYPT)]);
+    q("INSERT INTO admins (id, email, role, permissions, mfa_phone) VALUES (?, ?, 'main', '[]', ?)", [$smsId, $smsEmail, $sink]);
+    $setCode = function (string $uid, string $purpose, string $code) {
+        q('UPDATE admin_codes SET code_hash = ? WHERE user_id = ? AND purpose = ?', [hash_hmac('sha256', "admin|$uid|$purpose|$code", config('app_secret')), $uid, $purpose]);
+    };
+    $r = api('POST', '/auth/token', ['email' => $smsEmail, 'password' => $PW]);
+    ok(($r['json']['mfa_required'] ?? '') === 'sms' && str_contains($r['json']['phone_hint'] ?? '', '•') && !isset($r['json']['access_token']), 'an SMS admin: the password sends a code, the number is shown masked', $r['json']);
+    $st = $r['json']['mfa_token'] ?? '';
+    ok((bool)q("SELECT 1 FROM admin_codes WHERE user_id = ? AND purpose = 'login'", [$smsId])->fetchColumn(), 'a login code waits (only its hash is stored)');
+    $r = api('POST', '/auth/mfa/resend', ['mfa_token' => $st]);
+    ok($r['status'] === 429, 'asking again within 30 seconds is refused');
+    $setCode($smsId, 'login', '424242');
+    $r = api('POST', '/auth/mfa', ['mfa_token' => $st, 'code' => '111111']);
+    ok($r['status'] === 403, 'a wrong SMS code is refused');
+    $r = api('POST', '/auth/mfa', ['mfa_token' => $st, 'code' => '424242', 'remember' => true]);
+    $smsToken = $r['json']['access_token'] ?? '';
+    $device = $r['json']['device_token'] ?? '';
+    ok($r['status'] === 200 && $smsToken !== '' && strlen($device) >= 40, 'the right SMS code logs in, and "remember this computer" gives this browser a token', array_keys($r['json'] ?? []));
+    $r = api('POST', '/auth/mfa', ['mfa_token' => $st, 'code' => '424242']);
+    ok($r['status'] === 403, 'an SMS code works only once');
+    $r = api('POST', '/auth/token', ['email' => $smsEmail, 'password' => $PW, 'device_token' => $device]);
+    ok($r['status'] === 200 && strlen($r['json']['access_token'] ?? '') >= 40 && !isset($r['json']['mfa_required']), 'a remembered computer logs in with the password alone');
+    $r = api('POST', '/auth/token', ['email' => $smsEmail, 'password' => 'wrong-' . $PW, 'device_token' => $device]);
+    ok($r['status'] === 400, '...but never without the right password');
+    $r = api('POST', '/auth/token', ['email' => $partEmail, 'password' => $PW, 'device_token' => $device]);
+    ok(isset($r['json']['mfa_required']), "one admin's remembered computer does not skip the code for another admin");
+    q("DELETE FROM admin_codes WHERE user_id = ?", [$smsId]);
+
+    // Step-up by SMS: a phone number for the partial test admin.
+    $r = api('POST', '/rpc/admin_stepup_send', new stdClass(), $smsToken);
+    ok(($r['json']['method'] ?? '') === 'sms', 'before a team change an SMS admin gets a code by SMS', $r['json']);
+    $setCode($smsId, 'stepup', '515151');
+    $r = api('POST', '/rpc/admin_set_phone', ['p_admin_id' => $smsId, 'p_phone' => '01711111111', 'p_totp' => '515151'], $smsToken);
+    ok($r['status'] === 400, 'nobody can change their own SMS number (a stolen login cannot move its codes)');
+    $r = api('POST', '/rpc/admin_set_phone', ['p_admin_id' => $partId, 'p_phone' => $sink, 'p_totp' => '515151'], $smsToken);
+    ok($r['status'] === 200 && q('SELECT mfa_phone FROM admins WHERE id = ?', [$partId])->fetchColumn() === $sink, "a main admin sets another admin's number with an SMS code", $r['json']);
+    $r = api('POST', '/rpc/admin_set_phone', ['p_admin_id' => $partId, 'p_phone' => '', 'p_totp' => '515151'], $smsToken);
+    ok($r['status'] === 403, 'the same step-up code cannot be used twice');
+
+    // Reset another admin's password, and change your own.
+    sleep(31);
+    api('POST', '/rpc/admin_stepup_send', new stdClass(), $smsToken);
+    $setCode($smsId, 'stepup', '626262');
+    $r = api('POST', '/rpc/admin_reset_password', ['p_admin_id' => $partId, 'p_totp' => '626262'], $smsToken);
+    $newPw = $r['json']['password'] ?? '';
+    ok($r['status'] === 200 && strlen($newPw) >= 20, 'a main admin resets a forgotten password: a new random one, shown once');
+    ok(api('POST', '/auth/token', ['email' => $partEmail, 'password' => $PW])['status'] === 400, 'the old password no longer works');
+    ok(isset(api('POST', '/auth/token', ['email' => $partEmail, 'password' => $newPw])['json']['mfa_required']), 'the new one does (and still needs the code)');
+    q("DELETE FROM admin_codes WHERE user_id = ?", [$partId]);
+    $other = session_for($smsId, 2);
+    sleep(31);
+    api('POST', '/rpc/admin_stepup_send', new stdClass(), $smsToken);
+    $setCode($smsId, 'stepup', '737373');
+    $r = api('POST', '/rpc/admin_change_password', ['p_current' => 'not-my-password', 'p_new' => 'Brand-new-pass-1', 'p_totp' => '737373'], $smsToken);
+    ok($r['status'] === 403, 'changing your password needs your current one');
+    $r = api('POST', '/rpc/admin_change_password', ['p_current' => $PW, 'p_new' => 'Brand-new-pass-1', 'p_totp' => '737373'], $smsToken);
+    ok($r['status'] === 200, 'current password + new password + code: changed', $r['json']);
+    ok(!q('SELECT 1 FROM sessions WHERE token_hash = ?', [hash('sha256', $other)])->fetchColumn() && !q('SELECT 1 FROM trusted_devices WHERE user_id = ?', [$smsId])->fetchColumn(),
+       'every other login and remembered computer of that admin ends');
+    ok(api('GET', '/auth/user', null, $smsToken)['status'] === 200, 'the login that made the change stays');
 } finally {
     $ids = [$mainId, $partId];
+    if (!empty($smsId)) $ids[] = $smsId;
     $new = q('SELECT id FROM users WHERE email IN (?, ?)', ['authtest-new@example.invalid', 'authtest-x@example.invalid'])->fetchAll(PDO::FETCH_COLUMN);
     $all = array_merge($ids, $new);
     $in = implode(',', array_fill(0, count($all), '?'));

@@ -81,10 +81,94 @@ function require_step_up(Ctx $ctx, ?string $code): void
 {
     $uid = (string)$ctx->uid();
     if (too_many_failures("stepup:$uid", 5)) throw new ApiError('Too many wrong codes. Wait 15 minutes.', 429, 'over_request_rate_limit');
-    $secret = totp_decrypt($ctx->admin['totp_secret'] ?? null);
-    if (!$secret || totp_match($secret, (string)$code) === null) {
+    // An admin with a phone number confirms with an SMS code (admin_stepup_send), otherwise with the authenticator app.
+    if (!empty($ctx->admin['mfa_phone'])) {
+        $ok = check_admin_code($uid, 'stepup', $code);
+    } else {
+        $secret = totp_decrypt($ctx->admin['totp_secret'] ?? null);
+        $ok = $secret && totp_match($secret, (string)$code) !== null;
+    }
+    if (!$ok) {
         q('INSERT INTO auth_failures (scope) VALUES (?)', ["stepup:$uid"]);
         security_event('stepup_failed', $uid, $ctx->user['email'] ?? null);
-        throw new ApiError('Enter the current 6-digit code from your authenticator app.', 403, 'step_up_required');
+        throw new ApiError(empty($ctx->admin['mfa_phone']) ? 'Enter the current 6-digit code from your authenticator app.' : 'Enter the 6-digit code we just sent you by SMS.', 403, 'step_up_required');
     }
+}
+
+/* ---------- second-step codes by SMS (admins with mfa_phone) ---------- */
+
+const ADMIN_CODE_MINUTES = 5;
+const ADMIN_CODE_TRIES = 5;
+const ADMIN_CODES_PER_HOUR = 8;
+const TRUSTED_DEVICE_DAYS = 30;
+
+/** "8801711455449" -> "017•••••449": enough for a person to recognise their own number. */
+function mask_phone(?string $p): string
+{
+    $p = (string)$p;
+    return strlen($p) >= 13 ? '0' . substr($p, 3, 2) . '•••••' . substr($p, -3) : '';
+}
+
+function admin_code_hash(string $userId, string $purpose, string $code): string
+{
+    return hash_hmac('sha256', "admin|$userId|$purpose|$code", config('app_secret'));
+}
+
+/** Texts a fresh 6-digit code to the admin's own number. Only reached after the password (or an admin login) was proved. */
+function send_admin_code(string $userId, string $phone, string $purpose): void
+{
+    $last = q('SELECT sent_at FROM admin_codes WHERE user_id = ? AND purpose = ?', [$userId, $purpose])->fetchColumn();
+    if ($last && strtotime($last . ' UTC') > time() - 30) {
+        throw new ApiError('A code was just sent. Please wait 30 seconds before asking for another.', 429, 'over_sms_send_rate_limit');
+    }
+    $hour = (int)q("SELECT COUNT(*) FROM security_events WHERE user_id = ? AND event = 'admin_code_sent' AND created_at > UTC_TIMESTAMP(6) - INTERVAL 1 HOUR", [$userId])->fetchColumn();
+    if ($hour >= ADMIN_CODES_PER_HOUR) throw new ApiError('Too many codes in one hour. Please wait and try again.', 429, 'over_sms_send_rate_limit');
+    $code = sprintf('%06d', random_int(0, 999999));
+    q('REPLACE INTO admin_codes (user_id, purpose, code_hash, attempts, sent_at, expires_at) VALUES (?, ?, ?, 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6) + INTERVAL ? MINUTE)',
+      [$userId, $purpose, admin_code_hash($userId, $purpose, $code), ADMIN_CODE_MINUTES]);
+    security_event('admin_code_sent', $userId, null, $purpose);
+    // Numbers listed in config sms_sink (the automatic tests) are never texted.
+    if (in_array($phone, (array)(config('sms_sink') ?? []), true)) return;
+    try {
+        send_sms($phone, "Shahedin admin code: $code\nকোডটি কাউকে দেবেন না।");
+    } catch (ApiError $e) {
+        q('DELETE FROM admin_codes WHERE user_id = ? AND purpose = ?', [$userId, $purpose]);
+        throw new ApiError("Couldn't send the SMS code. Please try again in a minute.", 502, 'sms_send_failed');
+    }
+}
+
+/** True once for the right code: each try is counted first (no racing past the limit), and the code is used up. */
+function check_admin_code(string $userId, string $purpose, ?string $code): bool
+{
+    $code = preg_replace('/\D/', '', (string)$code);
+    if (strlen($code) !== 6) return false;
+    $counted = q('UPDATE admin_codes SET attempts = attempts + 1 WHERE user_id = ? AND purpose = ? AND attempts < ? AND expires_at > UTC_TIMESTAMP(6)',
+                 [$userId, $purpose, ADMIN_CODE_TRIES])->rowCount();
+    if (!$counted) return false;
+    $hash = admin_code_hash($userId, $purpose, $code);
+    return q('DELETE FROM admin_codes WHERE user_id = ? AND purpose = ? AND code_hash = ?', [$userId, $purpose, $hash])->rowCount() === 1;
+}
+
+/* ---------- "remember this computer for 30 days" ---------- */
+
+function trust_device(string $userId): string
+{
+    $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    q('INSERT INTO trusted_devices (token_hash, user_id, expires_at, user_agent) VALUES (?, ?, UTC_TIMESTAMP(6) + INTERVAL ? DAY, ?)',
+      [hash('sha256', $token), $userId, TRUSTED_DEVICE_DAYS, substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)]);
+    return $token;
+}
+
+function device_trusted(string $userId, ?string $token): bool
+{
+    if (!$token || !preg_match('/^[A-Za-z0-9_-]{40,}$/', $token)) return false;
+    return (bool)q('SELECT 1 FROM trusted_devices WHERE token_hash = ? AND user_id = ? AND expires_at > UTC_TIMESTAMP(6)', [hash('sha256', $token), $userId])->fetchColumn();
+}
+
+/** After a password change, a phone change or a reset: every remembered computer and admin login of that person ends. */
+function forget_admin_access(string $userId, ?string $keepToken = null): void
+{
+    q('DELETE FROM trusted_devices WHERE user_id = ?', [$userId]);
+    if ($keepToken) q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$userId, hash('sha256', $keepToken)]);
+    else q('DELETE FROM sessions WHERE user_id = ?', [$userId]);
 }

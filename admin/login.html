@@ -59,16 +59,22 @@
       <p class="hint">3. Type the 6-digit code the app now shows:</p>
     </div>
 
-    <!-- Step 3: the 6-digit code -->
+    <!-- Step 3: the 6-digit code (by SMS, or from the authenticator app) -->
     <form id="codeForm" class="login-step" hidden>
+      <p class="hint" id="smsNote" hidden></p>
       <div class="form-field">
-        <label for="mfaCode">6-digit code from your authenticator app</label>
+        <label for="mfaCode" id="codeLabel">6-digit code from your authenticator app</label>
         <input type="text" id="mfaCode" class="mfa-code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
       </div>
+      <label class="form-check" style="margin:4px 0 14px;">
+        <input type="checkbox" id="rememberMe">
+        <span>Remember this computer for 30 days <span class="hint">(only on your own computer, never a shared one)</span></span>
+      </label>
       <button type="submit" class="btn btn-primary btn-block" id="codeBtn">Log in</button>
+      <button type="button" class="btn btn-ghost btn-block" id="resendBtn" hidden style="margin-top:8px;">Send the code again</button>
     </form>
 
-    <p class="hint" style="margin-top:16px; text-align:center;">Only team members can log in here. Admin logins need a password <b>and</b> a code from an authenticator app.</p>
+    <p class="hint" style="margin-top:16px; text-align:center;">Only team members can log in here. Admin logins need a password <b>and</b> a 6-digit code (by SMS or from an authenticator app).</p>
   </div>
 </div>
 
@@ -83,6 +89,13 @@
   const $ = (id) => document.getElementById(id);
   let ticket = null;   // the password was right; this finishes the login with the code
 
+  /* "Remember this computer": a token per admin email, kept only in this browser. */
+  const DEVICES = "shahedin.admin_devices";
+  const devices = () => { try { return JSON.parse(localStorage.getItem(DEVICES) || "{}"); } catch (e) { return {}; } };
+  function saveDevice(email, token) {
+    try { const d = devices(); d[email] = token; localStorage.setItem(DEVICES, JSON.stringify(d)); } catch (e) { /* storage blocked: the code is simply asked next time */ }
+  }
+
   // Already logged in as an admin (two-step) in this browser: straight to the panel.
   const { data: { session } } = await c.auth.getSession();
   if (session) {
@@ -92,7 +105,7 @@
 
   if (new URLSearchParams(location.search).get("denied")) {
     $("deniedNotice").innerHTML =
-      `<div class="notice">Please log in with your admin email, password and the code from your authenticator app. A login made on the website itself (phone code or Google) does not open the admin panel.</div>`;
+      `<div class="notice">Please log in with your admin email, password and 6-digit code. A login made on the website itself (phone code or Google) does not open the admin panel.</div>`;
   }
 
   function show(stepId) {
@@ -130,7 +143,8 @@
     const btn = $("loginBtn");
     btn.disabled = true;
     btn.textContent = "Checking…";
-    const { data, error } = await c.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    const email = $("email").value.trim().toLowerCase();
+    const { data, error } = await c.auth.signInWithPassword({ email, password: $("password").value, deviceToken: devices()[email] });
     btn.disabled = false;
     btn.textContent = "Continue";
     if (error) return fail(error, "Couldn't log in. Please try again.");
@@ -138,6 +152,15 @@
     if (data.mfa) {
       ticket = data.mfa.token;
       if (data.mfa.required === "setup") { $("lead").textContent = "Set up two-step login"; show("setupForm"); $("setupCode").focus(); }
+      else if (data.mfa.required === "sms") {
+        $("lead").textContent = "Two-step login";
+        $("smsNote").innerHTML = `We sent a 6-digit code by SMS to <b>${data.mfa.phoneHint || "your phone"}</b>. It works for 5 minutes.`;
+        $("smsNote").hidden = false;
+        $("codeLabel").textContent = "6-digit code from the SMS";
+        $("resendBtn").hidden = false;
+        show("codeForm");
+        $("mfaCode").focus();
+      }
       else { $("lead").textContent = "Two-step login"; show("codeForm"); $("mfaCode").focus(); }
       return;
     }
@@ -160,10 +183,21 @@
     e.preventDefault();
     const btn = $("codeBtn");
     btn.disabled = true;
-    const { data, error } = await c.auth.mfaVerify({ token: ticket, code: $("mfaCode").value.trim() });
+    const { data, error } = await c.auth.mfaVerify({ token: ticket, code: $("mfaCode").value.trim(), remember: $("rememberMe").checked });
     btn.disabled = false;
     if (error) { $("mfaCode").value = ""; return fail(error, "That code is not right."); }
+    if (data.session && data.session.device_token) saveDevice($("email").value.trim().toLowerCase(), data.session.device_token);
     await finish(data);
+  });
+
+  // "Send the code again" (SMS step).
+  $("resendBtn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const { data, error } = await c.auth.mfaResend({ token: ticket });
+    setTimeout(() => { btn.disabled = false; }, 30000);
+    if (error) return fail(error, "Couldn't send the code again.");
+    Admin.toast(`A new code was sent to ${data.phone_hint}.`);
   });
 })();
 </script>

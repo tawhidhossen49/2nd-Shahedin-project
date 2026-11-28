@@ -192,12 +192,19 @@
     /* An admin's password is only the first step: the reply then carries data.mfa
        ({ required: "totp" | "setup", token }) instead of a session, and the login is
        finished with mfaSetup() (first time) and mfaVerify(). */
-    async signInWithPassword({ email, password }) {
-      const { status, json } = await call("POST", "/auth/token", { email, password });
+    async signInWithPassword({ email, password, deviceToken }) {
+      const { status, json } = await call("POST", "/auth/token", { email, password, device_token: deviceToken || undefined });
       if (status === 200 && json && json.mfa_required) {
-        return { data: { user: null, session: null, mfa: { required: json.mfa_required, token: json.mfa_token } }, error: null };
+        return { data: { user: null, session: null, mfa: { required: json.mfa_required, token: json.mfa_token, phoneHint: json.phone_hint || "" } }, error: null };
       }
       return authResult(status, json);
+    },
+
+    /* "Send the code again" on the SMS step. */
+    async mfaResend({ token }) {
+      const { status, json } = await call("POST", "/auth/mfa/resend", { mfa_token: token });
+      if (status === 200 && json) return { data: json, error: null };
+      return { data: null, error: apiError(json, status) };
     },
 
     /* First-time two-step setup: the one-time setup code unlocks a new authenticator secret. */
@@ -208,8 +215,8 @@
     },
 
     /* The 6-digit authenticator code: finishes the admin login. */
-    async mfaVerify({ token, code }) {
-      const { status, json } = await call("POST", "/auth/mfa", { mfa_token: token, code });
+    async mfaVerify({ token, code, remember }) {
+      const { status, json } = await call("POST", "/auth/mfa", { mfa_token: token, code, remember: !!remember });
       return authResult(status, json);
     },
 

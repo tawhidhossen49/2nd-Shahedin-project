@@ -419,11 +419,6 @@ function admin_users(Ctx $ctx, stdClass $b): never
 {
     if (!$ctx->uid()) fn_fail('Please log in again.', 401);
     if (!$ctx->isMain()) fn_fail('Only a main admin can add an admin.', 403);
-    try {
-        require_step_up($ctx, isset($b->totp) ? (string)$b->totp : null);
-    } catch (ApiError $e) {
-        fn_fail($e->getMessage(), $e->status, ['code' => $e->codeName]);
-    }
 
     $email = strtolower(trim((string)($b->email ?? '')));
     $password = (string)($b->password ?? '');
@@ -433,7 +428,19 @@ function admin_users(Ctx $ctx, stdClass $b): never
     if (!preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/', $email)) fn_fail('Enter a valid email address.', 400);
     if (strlen($password) < 12) fn_fail('The password must be at least 12 characters.', 400);
     if ($role !== 'main' && $role !== 'partial') fn_fail('Choose a role.', 400);
+    try {
+        $phone = admin_phone_arg($b->phone ?? null);
+    } catch (ApiError $e) {
+        fn_fail($e->getMessage(), 400);
+    }
     if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) fn_fail('That email already has a login.', 409, ['code' => 'exists']);
+    // The code is checked only now: a refused request (bad input, an existing login that the
+    // panel then adds with admin_add_existing) must not use up a one-time SMS code.
+    try {
+        require_step_up($ctx, isset($b->totp) ? (string)$b->totp : null);
+    } catch (ApiError $e) {
+        fn_fail($e->getMessage(), $e->status, ['code' => $e->codeName]);
+    }
 
     $id = uuid4();
     try {
@@ -448,8 +455,9 @@ function admin_users(Ctx $ctx, stdClass $b): never
         if ($e->codeName === '23505') fn_fail('That email already has a login.', 409, ['code' => 'exists']);
         fn_fail('The admin could not be saved, so no login was created. Try again.', 500);
     }
-    // Their two-step login is set up with this one-time code, which the main admin hands over with the password.
-    $setup = issue_setup_code($id);
+    // With a phone number their codes come by SMS; without one they set up an app with a one-time setup code.
+    if ($phone) q('UPDATE admins SET mfa_phone = ? WHERE id = ?', [$phone, $id]);
+    $setup = $phone ? null : issue_setup_code($id);
     $by = $ctx->user['email'] ?? $ctx->uid();
     security_event('admin_added', $id, $email, "role $role, by $by");
     security_alert("Admin added: $email", "$email was made a $role admin by $by.");

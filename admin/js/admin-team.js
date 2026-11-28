@@ -71,10 +71,10 @@
   const displayName = (m) => m.full_name || (m.email || "").split("@")[0] || "(no name)";
   const mainCount = () => team.filter((m) => m.role === "main").length;
 
+  let twoStep = {};   // admin id -> two-step login switched on (declared before the first loadTeam)
+
   document.getElementById("addMemberBtn").addEventListener("click", () => openModal(null));
   await loadTeam();
-
-  let twoStep = {};   // admin id -> two-step login switched on
 
   async function loadTeam() {
     const { data, error } = await c.from("admins").select("id,email,full_name,role,permissions,created_at").order("created_at", { ascending: true });

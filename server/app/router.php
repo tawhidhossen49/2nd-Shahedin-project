@@ -39,7 +39,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', '/') ?: '/';
 
 if ($method === 'POST' && $path === '/rest') send_json(rest_handle(request_json()));
-if ($method === 'POST' && preg_match('#^/rpc/([a-z_]+)$#', $path, $m)) send_json(rpc_handle($m[1], request_json()));
+if ($method === 'POST' && preg_match('#^/rpc/([a-z0-9_]+)$#', $path, $m)) send_json(rpc_handle($m[1], request_json()));
 if ($method === 'POST' && $path === '/storage/upload') {
     require __DIR__ . '/storage.php';
     storage_upload();

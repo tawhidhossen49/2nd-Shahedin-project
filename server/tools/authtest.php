@@ -128,6 +128,11 @@ try {
     ok($r['status'] === 200 && preg_match('/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/', $r['json']['setup_code'] ?? ''), 'with a code: added, and a one-time setup code is handed back', $r['json']);
     $r = api('POST', '/rpc/admin_set_access', $req + ['p_totp' => code_at($mainSecret, 0)], $partToken);
     ok($r['status'] === 403, 'a partial admin cannot promote anyone, code or not');
+    $r = api('POST', '/rpc/admin_2fa_status', new stdClass(), $mainToken);
+    $st = []; foreach ($r['json'] ?? [] as $x) $st[$x['id'] ?? ''] = $x['enabled'] ?? null;
+    ok($r['status'] === 200 && ($st[$mainId] ?? null) === true, 'the Team page can see who has two-step login on', $r['json']);
+    $r = api('POST', '/rpc/admin_2fa_status', new stdClass(), $partToken);
+    ok($r['status'] === 403, '...but only a main admin can');
     $r = api('POST', '/rpc/admin_new_setup_code', ['p_admin_id' => $partId, 'p_totp' => code_at($mainSecret, 0)], $mainToken);
     ok($r['status'] === 200 && !empty($r['json']['setup_code']), 'a main admin can reset another admin (lost phone)');
     ok(!q('SELECT 1 FROM sessions WHERE user_id = ? AND aal = 2', [$partId])->fetchColumn(), "the reset ends that admin's admin logins");

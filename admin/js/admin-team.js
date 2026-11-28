@@ -74,11 +74,50 @@
   document.getElementById("addMemberBtn").addEventListener("click", () => openModal(null));
   await loadTeam();
 
+  let twoStep = {};   // admin id -> two-step login switched on
+
   async function loadTeam() {
     const { data, error } = await c.from("admins").select("id,email,full_name,role,permissions,created_at").order("created_at", { ascending: true });
     if (error) { Admin.toast("Couldn't load the team: " + error.message, true); return; }
     team = data || [];
+    const st = await c.rpc("admin_2fa_status", {});
+    twoStep = {};
+    (st.data || []).forEach((r) => { twoStep[r.id] = !!r.enabled; });
     renderTable();
+  }
+
+  /* Adding, promoting, removing an admin or resetting their two-step login needs a fresh
+     code from YOUR authenticator app: a stolen login alone cannot change who is an admin. */
+  function askCode(what) {
+    const v = prompt(`To ${what}, type the current 6-digit code from your authenticator app:`);
+    if (v === null) return null;
+    const code = v.replace(/\D/g, "");
+    if (code.length !== 6) { Admin.toast("The code has 6 digits. Please try again.", true); return null; }
+    return code;
+  }
+
+  /* The one-time setup code a new (or reset) admin needs, shown once to copy. */
+  function showSetupCode(who, code) {
+    prompt(
+      `Setup code for ${who}. Copy it now, it is shown only once.\n\n` +
+      `Give it to them privately (not in a group chat). With their password it lets them set up ` +
+      `two-step login once, within 72 hours.`,
+      code
+    );
+  }
+
+  async function newSetupCode(id, btn) {
+    const m = team.find((x) => x.id === id);
+    if (!m) return;
+    if (!confirm(`Make a new two-step setup code for ${displayName(m)}?\n\nTheir current authenticator code stops working and they are logged out of the admin panel until they set it up again.`)) return;
+    const code = askCode("reset their two-step login");
+    if (!code) return;
+    btn.disabled = true;
+    const { data, error } = await c.rpc("admin_new_setup_code", { p_admin_id: id, p_totp: code });
+    btn.disabled = false;
+    if (error) { Admin.toast(rpcMessage(error, "Couldn't make a setup code."), true); return; }
+    showSetupCode(displayName(m), data.setup_code);
+    await loadTeam();
   }
 
   function accessSummary(m) {
@@ -93,7 +132,7 @@
     const wrap = document.getElementById("teamTableWrap");
     wrap.innerHTML = `
       <table class="admin-table">
-        <thead><tr><th>Person</th><th>Role</th><th>Can use</th><th></th></tr></thead>
+        <thead><tr><th>Person</th><th>Role</th><th>Can use</th><th>Two-step login</th><th></th></tr></thead>
         <tbody>
           ${team.map((m) => {
             const isMe = m.id === me.id;
@@ -105,9 +144,11 @@
               </td>
               <td>${m.role === "main" ? '<span class="badge badge-main">Main admin</span>' : '<span class="badge badge-limited">Limited access</span>'}</td>
               <td>${accessSummary(m)}</td>
+              <td>${twoStep[m.id] ? '<span class="badge badge-main">On</span>' : '<span class="badge badge-limited">Not set up</span>'}</td>
               <td>
                 <div class="row-actions">
                   <button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(m.id)}">Change access</button>
+                  ${isMe ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-setup="${esc(m.id)}">New setup code</button>`}
                   ${isMe ? "" : `<button type="button" class="btn btn-danger btn-sm" data-remove="${esc(m.id)}">Remove</button>`}
                 </div>
               </td>
@@ -118,6 +159,7 @@
 
     wrap.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openModal(b.dataset.edit)));
     wrap.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => removeMember(b.dataset.remove, b)));
+    wrap.querySelectorAll("[data-setup]").forEach((b) => b.addEventListener("click", () => newSetupCode(b.dataset.setup, b)));
   }
 
   /* Postgres raises these with a sentence written for the person reading it
@@ -135,8 +177,10 @@
     }
     if (!confirm(`Remove ${displayName(m)} (${m.email}) from the admin panel?\n\nThey will no longer be able to log in here. Nothing they added is deleted, and you can add them again later.`)) return;
 
+    const code = askCode("remove an admin");
+    if (!code) return;
     btn.disabled = true;
-    const { error } = await c.rpc("admin_remove", { p_admin_id: id });
+    const { error } = await c.rpc("admin_remove", { p_admin_id: id, p_totp: code });
     btn.disabled = false;
     if (error) { Admin.toast(rpcMessage(error, "Couldn't remove that person."), true); return; }
     Admin.toast(`${displayName(m)} no longer has admin access.`);
@@ -180,10 +224,10 @@
               <div class="form-field full">
                 <label for="t_password">Password for them <span class="req">mandatory</span></label>
                 <div class="password-row">
-                  <input type="password" id="t_password" autocomplete="new-password" placeholder="At least 8 characters">
+                  <input type="password" id="t_password" autocomplete="new-password" placeholder="At least 12 characters">
                   <button type="button" class="btn btn-ghost btn-sm" id="togglePassword">Show</button>
                 </div>
-                <span class="hint">Choose a password and tell it to them yourself — nothing is emailed. If this email already has a login on the site, that login keeps its own password and this one is ignored.</span>
+                <span class="hint">Choose a password used nowhere else and tell it to them yourself — nothing is emailed. You will also get a one-time setup code for their two-step login. If this email already has a login on the site, that login keeps its own password and this one is ignored.</span>
               </div>`}
             </div>
           </div>
@@ -274,8 +318,8 @@
       },
       {
         id: "t_password", label: "Password",
-        message: "The password must be at least 8 characters.",
-        test: (v) => v.length >= 8,
+        message: "The password must be at least 12 characters.",
+        test: (v) => v.length >= 12,
       },
     ];
     const missing = Admin.validateFields(form, rules);
@@ -289,6 +333,9 @@
     if (role === "main" && (!existing || existing.role !== "main") &&
         !confirm("Make this person a MAIN admin?\n\nThey will be able to open every page, and add or remove team members — including you.")) return;
 
+    const totp = askCode(existing ? "change an admin's access" : "add an admin");
+    if (!totp) return;
+
     const original = btn.textContent;
     btn.disabled = true;
     btn.textContent = "Saving…";
@@ -297,14 +344,14 @@
     try {
       if (existing) {
         const { error } = await c.rpc("admin_set_access", {
-          p_admin_id: existing.id, p_role: role, p_permissions: permissions, p_full_name: name || null,
+          p_admin_id: existing.id, p_role: role, p_permissions: permissions, p_full_name: name || null, p_totp: totp,
         });
         if (error) throw new Error(rpcMessage(error, "Couldn't save the changes."));
         Admin.toast("Access updated. It applies the next time they open a page.");
       } else {
         const email = document.getElementById("t_email").value.trim().toLowerCase();
         const password = document.getElementById("t_password").value;
-        const added = await addMember({ email, password, name, role, permissions });
+        const added = await addMember({ email, password, name, role, permissions, totp });
         if (!added) { done(); return; }
       }
       close();
@@ -320,13 +367,14 @@
      which. Try to create a login. If the email already has one, ask before
      turning that existing login into an admin -- its password is theirs and
      is left alone. Returns true when someone was added. */
-  async function addMember({ email, password, name, role, permissions }) {
+  async function addMember({ email, password, name, role, permissions, totp }) {
     const { data, error } = await c.functions.invoke("admin-users", {
-      body: { email, password, full_name: name, role, permissions },
+      body: { email, password, full_name: name, role, permissions, totp },
     });
 
     if (!error) {
-      Admin.toast(`${name || email} was added. Tell them the password you chose.`);
+      if (data && data.setup_code) showSetupCode(name || email, data.setup_code);
+      Admin.toast(`${name || email} was added. Give them the password and the setup code.`);
       return !!data;
     }
 
@@ -342,10 +390,11 @@
     if (body && body.code === "exists") {
       if (!confirm(`${email} already has a login on the site.\n\nGive that login admin access? Their existing password stays the same — the one you typed here is not used.`)) return false;
       const res = await c.rpc("admin_add_existing", {
-        p_email: email, p_full_name: name || null, p_role: role, p_permissions: permissions,
+        p_email: email, p_full_name: name || null, p_role: role, p_permissions: permissions, p_totp: totp,
       });
       if (res.error) throw new Error(rpcMessage(res.error, "Couldn't add that person."));
-      Admin.toast(`${name || email} was added. They log in with the password they already have.`);
+      if (res.data && res.data.setup_code) showSetupCode(name || email, res.data.setup_code);
+      Admin.toast(`${name || email} was added. They log in with their own password and the setup code.`);
       return true;
     }
 

@@ -45,17 +45,17 @@ function upload(string $file, string $path, ?string $token, string $bucket = 'me
     curl_close($ch);
     return $r;
 }
-function login_as(string $id): string
+function login_as(string $id, int $aal = 1): string   // aal 2 = a two-step admin login
 {
     global $db;
     $t = bin2hex(random_bytes(24));
-    $db->prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)')->execute([hash('sha256', $t), $id]);
+    $db->prepare('INSERT INTO sessions (token_hash, user_id, aal, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)')->execute([hash('sha256', $t), $id, $aal]);
     return $t;
 }
 
 $adminId = $db->query("SELECT id FROM admins ORDER BY created_at LIMIT 1")->fetchColumn();
 $studentId = $db->query("SELECT id FROM users WHERE id NOT IN (SELECT id FROM admins) LIMIT 1")->fetchColumn();
-$tAdmin = login_as($adminId);
+$tAdmin = login_as($adminId, 2);
 $tStudent = login_as($studentId);
 
 // Test files: a real tiny PNG, a PHP script, and a PHP script named like a picture.

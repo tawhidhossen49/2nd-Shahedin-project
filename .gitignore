@@ -14,3 +14,6 @@ supabase/.branches/
 # vendor document that does not belong in a website's history.
 bkash*.txt
 PGW*.pdf
+
+# Security reports are confidential: never committed, never zipped, never deployed.
+*pentest*

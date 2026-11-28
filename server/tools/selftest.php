@@ -40,11 +40,11 @@ function rest(array $req, ?string $t = null): array { return api('POST', '/rest'
 
 // Temporary logins.
 $tokens = [];
-function login_as(string $userId): string
+function login_as(string $userId, int $aal = 1): string   // aal 2 = a two-step admin login
 {
     global $db, $tokens;
     $t = bin2hex(random_bytes(24));
-    $db->prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)')->execute([hash('sha256', $t), $userId]);
+    $db->prepare('INSERT INTO sessions (token_hash, user_id, aal, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)')->execute([hash('sha256', $t), $userId, $aal]);
     $tokens[] = $t;
     return $t;
 }
@@ -54,7 +54,7 @@ $studentRow = $db->query("SELECT e.user_id, e.course_id, e.id FROM enrollments e
                           WHERE c.is_free = 0 AND e.user_id NOT IN (SELECT id FROM admins) LIMIT 1")->fetch();
 $student = $studentRow['user_id'];
 $paidCourse = $studentRow['course_id'];
-$admin = login_as($main);
+$admin = login_as($main, 2);
 $stu = login_as($student);
 $courseBefore = $db->query("SELECT updated_at, title_bn FROM courses WHERE id = " . $db->quote($paidCourse))->fetch();
 
@@ -172,7 +172,7 @@ try {
     $r = rest(['table' => 'courses', 'method' => 'delete', 'filters' => []], $admin);
     ok($r['status'] === 400, 'a delete with no filter is refused');
     $r = api('POST', '/rpc/admin_remove', ['p_admin_id' => $main], $admin);
-    ok($r['status'] === 400, 'cannot remove themselves');
+    ok($r['status'] >= 400 && $r['status'] < 500 && (int)$db->query('SELECT COUNT(*) FROM admins WHERE id = ' . $db->quote($main))->fetchColumn() === 1, 'cannot remove themselves');
 } finally {
     // Undo every test change and end the temporary logins.
     foreach ($tokens as $t) $db->prepare('DELETE FROM sessions WHERE token_hash = ?')->execute([hash('sha256', $t)]);

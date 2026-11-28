@@ -26,12 +26,21 @@ const EMBEDS = [
     'course_reviews' => ['courses' => 'course_id'],
 ];
 
+/**
+ * Columns the data API never shows or accepts, whoever asks: secrets the server
+ * keeps for itself. To the API they simply do not exist.
+ */
+const HIDDEN_COLS = [
+    'admins' => ['totp_secret', 'totp_pending', 'totp_last_step', 'setup_code_hash', 'setup_code_expires'],
+    'orders' => ['bkash_signature', 'meta_fbp', 'meta_fbc'],
+];
+
 /** Column name => type ('bool' | 'json' | 'datetime' | 'int' | 'decimal' | 'text') for every table. */
 function column_types(): array
 {
     static $types = null;
     if ($types !== null) return $types;
-    $cacheKey = 'shahedin_types_v2';
+    $cacheKey = 'shahedin_types_v3';
     if (function_exists('apcu_fetch')) {
         $cached = apcu_fetch($cacheKey, $ok);
         if ($ok) return $types = $cached;
@@ -51,6 +60,7 @@ function column_types(): array
     foreach (q("SELECT TABLE_NAME, CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CHECK_CLAUSE LIKE 'json_valid(%'") as $r) {
         $types[$r['TABLE_NAME']][$r['CONSTRAINT_NAME']] = 'json';
     }
+    foreach (HIDDEN_COLS as $t => $cols) foreach ($cols as $col) unset($types[$t][$col]);
     if (function_exists('apcu_store')) apcu_store($cacheKey, $types, 300);
     return $types;
 }
@@ -95,10 +105,10 @@ function from_db($value, string $type)
 function row_out(array $row, string $table): array
 {
     $types = column_types()[$table];
-    foreach ($row as $k => $v) {
-        if (isset($types[$k])) $row[$k] = from_db($v, $types[$k]);
-    }
-    return $row;
+    $out = [];
+    // Only columns the API knows: hidden ones never leave the server, even in a write's reply.
+    foreach ($row as $k => $v) if (isset($types[$k])) $out[$k] = from_db($v, $types[$k]);
+    return $out;
 }
 
 function no_column(string $table, string $col): ApiError
@@ -227,6 +237,7 @@ function rest_select(Ctx $ctx, string $name, string $table, array $rules, array 
 
     foreach ($embeds as $embed => $embedCols) $rows = attach_embed($ctx, $rows, $table, $embed, $embedCols);
     if (isset($rules['view'])) $rows = array_map(fn($r) => apply_view($name, $r, $ctx), $rows);
+    if (isset($rules['filter'])) $rows = array_values(array_filter(array_map(fn($r) => $rules['filter']($ctx, $r), $rows)));
 
     $drop = array_diff($need, $cols);
     if ($drop) $rows = array_map(fn($r) => array_diff_key($r, array_flip($drop)), $rows);

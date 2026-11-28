@@ -3,21 +3,29 @@
  * Logins. Replaces Supabase Auth:
  *   - phone + SMS code (students), sent through BulkSMSBD
  *   - email + password (admins; the bcrypt hashes copied from Supabase still work)
+ *     PLUS a 6-digit code from an authenticator app (two-step login, totp.php)
  *   - Google
  *
  * A login gives the browser a random token. Only its sha256 is stored, so a
  * copy of the database cannot be used to log in as anyone.
+ *
+ * Admin powers come ONLY from a two-step login (sessions.aal = 2), which lasts
+ * 12 hours and is never extended. A login by SMS code or Google (aal = 1) is a
+ * student login, even for an admin's own account: a stolen password, phone
+ * number or Google account alone never opens the admin panel.
  */
 declare(strict_types=1);
 
 const SESSION_DAYS = 30;
+const ADMIN_SESSION_HOURS = 12;
 const OTP_MINUTES = 5;
 const OTP_MAX_TRIES = 5;
+const OTP_VERIFY_PER_IP = 60;     // code checks per address per 10 minutes (mobile networks share addresses)
 
 final class Ctx
 {
-    /** @param array|null $admin the admins row, or null */
-    public function __construct(public ?array $user = null, public ?array $admin = null) {}
+    /** @param array|null $admin the admins row, or null (always null unless the login was two-step) */
+    public function __construct(public ?array $user = null, public ?array $admin = null, public int $aal = 1) {}
 
     public function uid(): ?string { return $this->user['id'] ?? null; }
     public function isAdmin(): bool { return $this->admin !== null; }
@@ -39,24 +47,28 @@ function current_ctx(): Ctx
     $token = bearer_token();
     if ($token === null) return $ctx = new Ctx();
 
-    $row = q('SELECT s.user_id, s.last_used_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id
+    $row = q('SELECT s.user_id, s.last_used_at, s.aal AS session_aal, u.* FROM sessions s JOIN users u ON u.id = s.user_id
               WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP(6)', [hash('sha256', $token)])->fetch();
     // A token that was sent but is unknown or expired is an error, not a visitor:
     // the browser then drops it and the page shows the person as logged out.
     if (!$row) throw new ApiError('Invalid or expired session', 401, 'bad_jwt');
+    $aal = (int)$row['session_aal'];
 
-    // Note when a session was last used, at most once an hour, and keep it alive.
+    // Note when a session was last used, at most once an hour. Student logins are kept alive
+    // for 30 days from last use; an admin (two-step) login is never extended past its 12 hours.
     if ($row['last_used_at'] === null || strtotime($row['last_used_at'] . ' UTC') < time() - 3600) {
-        q('UPDATE sessions SET last_used_at = UTC_TIMESTAMP(6), expires_at = UTC_TIMESTAMP(6) + INTERVAL ? DAY WHERE token_hash = ?',
-          [SESSION_DAYS, hash('sha256', $token)]);
+        if ($aal >= 2) q('UPDATE sessions SET last_used_at = UTC_TIMESTAMP(6) WHERE token_hash = ?', [hash('sha256', $token)]);
+        else q('UPDATE sessions SET last_used_at = UTC_TIMESTAMP(6), expires_at = UTC_TIMESTAMP(6) + INTERVAL ? DAY WHERE token_hash = ?',
+               [SESSION_DAYS, hash('sha256', $token)]);
     }
-    unset($row['user_id'], $row['last_used_at']);
-    $admin = q('SELECT * FROM admins WHERE id = ?', [$row['id']])->fetch() ?: null;
+    unset($row['user_id'], $row['last_used_at'], $row['session_aal']);
+    // Admin powers only for a two-step login.
+    $admin = $aal >= 2 ? (q('SELECT * FROM admins WHERE id = ?', [$row['id']])->fetch() ?: null) : null;
     if ($admin) $admin['permissions'] = json_decode($admin['permissions'], true) ?: [];
 
     // Database triggers read these to know who is making a change.
     q('SET @app_user_id = ?, @app_is_admin = ?', [$row['id'], $admin ? 1 : 0]);
-    return $ctx = new Ctx($row, $admin);
+    return $ctx = new Ctx($row, $admin, $aal);
 }
 
 function bearer_token(): ?string
@@ -91,12 +103,13 @@ function iso(?string $mysqlUtc): ?string
     return str_replace(' ', 'T', $mysqlUtc) . '+00:00';
 }
 
-/** Log a user in: a new session, and the reply the website stores. */
-function start_session(string $userId): array
+/** Log a user in: a new session, and the reply the website stores. $aal 2 = a two-step admin login. */
+function start_session(string $userId, int $aal = 1): array
 {
     $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-    q('INSERT INTO sessions (token_hash, user_id, expires_at, user_agent) VALUES (?, ?, UTC_TIMESTAMP(6) + INTERVAL ? DAY, ?)',
-      [hash('sha256', $token), $userId, SESSION_DAYS, substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)]);
+    $seconds = $aal >= 2 ? ADMIN_SESSION_HOURS * 3600 : SESSION_DAYS * 86400;
+    q('INSERT INTO sessions (token_hash, user_id, aal, expires_at, user_agent) VALUES (?, ?, ?, UTC_TIMESTAMP(6) + INTERVAL ? SECOND, ?)',
+      [hash('sha256', $token), $userId, $aal, $seconds, substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)]);
     q('UPDATE users SET last_sign_in_at = UTC_TIMESTAMP(6) WHERE id = ?', [$userId]);
     // Old expired sessions are tidied up now and then rather than by a cron job.
     if (random_int(1, 50) === 1) q('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP(6)');
@@ -104,8 +117,8 @@ function start_session(string $userId): array
     return [
         'access_token' => $token,
         'token_type' => 'bearer',
-        'expires_in' => SESSION_DAYS * 86400,
-        'expires_at' => time() + SESSION_DAYS * 86400,
+        'expires_in' => $seconds,
+        'expires_at' => time() + $seconds,
         'user' => public_user($user),
     ];
 }
@@ -185,17 +198,27 @@ function auth_verify_otp(stdClass $b): array
 {
     $phone = normalize_phone((string)($b->phone ?? ''));
     $code = preg_replace('/\D/', '', (string)($b->token ?? ''));
+    // A person types a code a few times; a guessing script sends thousands (1,000,000 on 2026-11-27).
+    // shortcut: the count lives in APCu, so a PHP restart resets it; the per-code limit below still holds.
+    if (function_exists('apcu_inc')) {
+        $key = 'shahedin_otpv_' . client_ip() . '_' . intdiv(time(), 600);
+        apcu_add($key, 0, 700);
+        if (apcu_inc($key) > OTP_VERIFY_PER_IP) throw new ApiError('Too many attempts. Please wait 10 minutes and try again.', 429, 'over_request_rate_limit');
+    }
     if (!$phone || strlen($code) !== 6) throw new ApiError('Token has expired or is invalid', 403, 'otp_expired');
 
-    $row = q('SELECT * FROM otp_codes WHERE phone = ?', [$phone])->fetch();
-    if (!$row || strtotime($row['expires_at'] . ' UTC') < time() || (int)$row['attempts'] >= OTP_MAX_TRIES) {
+    // The try is counted BEFORE the code is compared, in one statement, so parallel requests
+    // cannot get more than OTP_MAX_TRIES guesses at one code.
+    $counted = q('UPDATE otp_codes SET attempts = attempts + 1 WHERE phone = ? AND attempts < ? AND expires_at > UTC_TIMESTAMP(6)',
+                 [$phone, OTP_MAX_TRIES])->rowCount();
+    $row = $counted ? q('SELECT * FROM otp_codes WHERE phone = ?', [$phone])->fetch() : false;
+    if (!$row || !hash_equals($row['code_hash'], otp_hash($phone, $code))) {
         throw new ApiError('Token has expired or is invalid', 403, 'otp_expired');
     }
-    if (!hash_equals($row['code_hash'], otp_hash($phone, $code))) {
-        q('UPDATE otp_codes SET attempts = attempts + 1 WHERE phone = ?', [$phone]);
+    // Used once: if a parallel request already used it, this one fails.
+    if (q('DELETE FROM otp_codes WHERE phone = ? AND code_hash = ?', [$phone, $row['code_hash']])->rowCount() === 0) {
         throw new ApiError('Token has expired or is invalid', 403, 'otp_expired');
     }
-    q('DELETE FROM otp_codes WHERE phone = ?', [$phone]);
 
     $user = q('SELECT id FROM users WHERE phone = ?', [$phone])->fetch();
     if ($user) {
@@ -234,9 +257,70 @@ function auth_password(stdClass $b): array
     $hash = $user['password_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuJ5tdEw0d3oZfHk6b9jWdP0pK1G0q8xK';
     if (!password_verify($password, $hash) || !$user) {
         q('INSERT INTO auth_failures (scope) VALUES (?), (?)', ["ip:$ip", "email:$email"]);
+        if ($user && q('SELECT 1 FROM admins WHERE id = ?', [$user['id']])->fetchColumn()) security_event('admin_password_failed', $user['id'], $email);
         throw new ApiError('Invalid login credentials', 400, 'invalid_credentials');
     }
+    // An admin's password alone opens nothing: the second step is a code from their
+    // authenticator app, or (the first time) the one-time setup code a main admin gave them.
+    $admin = q('SELECT id, totp_secret FROM admins WHERE id = ?', [$user['id']])->fetch();
+    if ($admin) {
+        security_event('admin_password_ok', $user['id'], $email);
+        return ['mfa_required' => $admin['totp_secret'] ? 'totp' : 'setup', 'mfa_token' => mfa_ticket($user['id'])];
+    }
     return start_session($user['id']);
+}
+
+/* ---------------- two-step login for admins ---------------- */
+
+/** First time only: the one-time setup code (from a main admin, or the server tool) unlocks a new authenticator secret. */
+function auth_mfa_setup(stdClass $b): array
+{
+    $uid = mfa_ticket_user((string)($b->mfa_token ?? ''));
+    if (!$uid) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
+    if (too_many_failures("setup:$uid", 5)) throw new ApiError('Too many wrong codes. Please wait 15 minutes.', 429, 'over_request_rate_limit');
+    $a = q('SELECT a.id, a.email, a.totp_secret, a.setup_code_hash, a.setup_code_expires FROM admins a WHERE a.id = ?', [$uid])->fetch();
+    if (!$a) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
+    if ($a['totp_secret']) throw new ApiError('Two-step login is already set up for this account.', 409, 'mfa_exists');
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b->setup_code ?? '')));
+    $valid = $a['setup_code_hash'] && $a['setup_code_expires'] && strtotime($a['setup_code_expires'] . ' UTC') > time()
+          && hash_equals($a['setup_code_hash'], hash('sha256', $code));
+    if (!$valid) {
+        q('INSERT INTO auth_failures (scope) VALUES (?)', ["setup:$uid"]);
+        security_event('mfa_setup_code_failed', $uid, $a['email']);
+        throw new ApiError('That setup code is wrong or has expired. Ask a main admin for a new one.', 403, 'setup_code_invalid');
+    }
+    $secret = totp_new_secret();
+    q('UPDATE admins SET totp_pending = ? WHERE id = ?', [totp_encrypt($secret), $uid]);
+    return ['secret' => $secret, 'otpauth_uri' => totp_uri($secret, (string)$a['email'])];
+}
+
+/** The 6-digit code from the authenticator app: the second step, and the end of a first-time setup. */
+function auth_mfa_verify(stdClass $b): array
+{
+    $uid = mfa_ticket_user((string)($b->mfa_token ?? ''));
+    if (!$uid) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
+    if (too_many_failures("mfa:$uid", 5)) throw new ApiError('Too many wrong codes. Please wait 15 minutes.', 429, 'over_request_rate_limit');
+    $a = q('SELECT id, email, totp_secret, totp_pending, totp_last_step FROM admins WHERE id = ?', [$uid])->fetch();
+    if (!$a) throw new ApiError('The login has expired. Start again.', 401, 'mfa_expired');
+    $enrolling = !$a['totp_secret'];
+    $secret = totp_decrypt($enrolling ? $a['totp_pending'] : $a['totp_secret']);
+    $step = $secret ? totp_match($secret, (string)($b->code ?? '')) : null;
+    // Each code works once: a code someone watched being typed cannot be used again.
+    if ($step === null || ($a['totp_last_step'] !== null && $step <= (int)$a['totp_last_step'])) {
+        q('INSERT INTO auth_failures (scope) VALUES (?)', ["mfa:$uid"]);
+        security_event('mfa_failed', $uid, $a['email']);
+        throw new ApiError('That code is not right. Check the time on your phone and try the newest code.', 403, 'mfa_invalid');
+    }
+    if ($enrolling) {
+        q('UPDATE admins SET totp_secret = totp_pending, totp_pending = NULL, setup_code_hash = NULL, setup_code_expires = NULL, totp_last_step = ? WHERE id = ?', [$step, $uid]);
+        security_event('mfa_enrolled', $uid, $a['email']);
+        security_alert("Two-step login set up: {$a['email']}", "Two-step login was just set up for the admin account {$a['email']}.");
+    } else {
+        q('UPDATE admins SET totp_last_step = ? WHERE id = ?', [$step, $uid]);
+    }
+    security_event('admin_login', $uid, $a['email']);
+    security_alert("Admin login: {$a['email']}", "The admin account {$a['email']} just logged in to the Shahedin admin panel.");
+    return start_session($uid, 2);
 }
 
 /* ---------------- the logged-in user ---------------- */
@@ -260,7 +344,10 @@ function auth_update_user(stdClass $b): array
     }
     if (isset($b->password)) {
         $pw = (string)$b->password;
-        if (strlen($pw) < 8) throw new ApiError('Password should be at least 8 characters.', 422, 'weak_password');
+        if ($ctx->aal < 2 && q('SELECT 1 FROM admins WHERE id = ?', [$ctx->uid()])->fetchColumn()) {
+            throw new ApiError("An admin's password can only be changed from a two-step admin login.", 403, 'aal2_required');
+        }
+        if (strlen($pw) < 12) throw new ApiError('Password should be at least 12 characters.', 422, 'weak_password');
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pw, PASSWORD_BCRYPT), $ctx->uid()]);
         // Every other login of this account is ended; this one stays.
         q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$ctx->uid(), hash('sha256', (string)bearer_token())]);

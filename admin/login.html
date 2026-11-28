@@ -11,15 +11,24 @@
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/admin/css/admin.css">
+<style>
+  .mfa-qr { display:flex; justify-content:center; margin:12px 0; }
+  .mfa-qr img, .mfa-qr svg { width:200px; height:200px; background:#fff; padding:8px; border-radius:8px; }
+  .mfa-secret { font-family:Consolas, monospace; font-size:15px; letter-spacing:1px; word-break:break-all; text-align:center; padding:8px; border:1px dashed currentColor; border-radius:6px; margin:8px 0 14px; user-select:all; }
+  .mfa-code { font-size:22px; letter-spacing:6px; text-align:center; }
+  .login-step[hidden] { display:none; }
+</style>
 </head>
 <body>
 
 <div class="login-wrap" id="loginWrap">
   <div class="login-card">
     <div class="admin-brand" style="justify-content:center;"><span class="dot"></span>Shahedin Admin</div>
-    <p class="lead">Log in to manage the website.</p>
+    <p class="lead" id="lead">Log in to manage the website.</p>
     <div id="deniedNotice"></div>
-    <form id="loginForm">
+
+    <!-- Step 1: email + password -->
+    <form id="loginForm" class="login-step">
       <div class="form-field">
         <label for="email">Email</label>
         <input type="email" id="email" required autocomplete="username">
@@ -31,20 +40,54 @@
           <button type="button" class="btn btn-ghost btn-sm" id="togglePassword">Show</button>
         </div>
       </div>
-      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Log in</button>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Continue</button>
     </form>
-    <p class="hint" style="margin-top:16px; text-align:center;">Only team members can log in here. If you should have access, ask a main admin to add you under Team &amp; access.</p>
+
+    <!-- Step 2 (first time only): the one-time setup code from a main admin -->
+    <form id="setupForm" class="login-step" hidden>
+      <p class="hint">Two-step login is not set up for this account yet. Enter the <b>setup code</b> a main admin gave you (it looks like <code>ABCD-EFGH-JKLM</code>).</p>
+      <div class="form-field">
+        <label for="setupCode">Setup code</label>
+        <input type="text" id="setupCode" required autocomplete="off" spellcheck="false" style="text-transform:uppercase;">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Continue</button>
+    </form>
+
+    <!-- Step 2b (first time only): scan the QR code -->
+    <div id="scanStep" class="login-step" hidden>
+      <p class="hint">1. On your phone, open <b>Google Authenticator</b> (or Microsoft Authenticator) and tap <b>+</b> → <b>Scan a QR code</b>.</p>
+      <div class="mfa-qr" id="qrBox"></div>
+      <p class="hint" style="text-align:center;">Can't scan? Choose "Enter a setup key" and type:</p>
+      <div class="mfa-secret" id="secretText"></div>
+      <p class="hint">2. Type the 6-digit code the app now shows:</p>
+    </div>
+
+    <!-- Step 3: the 6-digit code -->
+    <form id="codeForm" class="login-step" hidden>
+      <div class="form-field">
+        <label for="mfaCode">6-digit code from your authenticator app</label>
+        <input type="text" id="mfaCode" class="mfa-code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="codeBtn">Log in</button>
+    </form>
+
+    <p class="hint" style="margin-top:16px; text-align:center;">Only team members can log in here. Admin logins need a password <b>and</b> a code from an authenticator app.</p>
   </div>
 </div>
 
 <script src="/js/api-client.js"></script>
 <script src="/js/supabase-config.js"></script>
 <script src="/admin/js/admin-common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
 <script>
 (async function () {
   if (!Admin.configured()) { Admin.showNotConfigured(); return; }
 
   const c = Admin.client();
+  const $ = (id) => document.getElementById(id);
+  let ticket = null;   // the password was right; this finishes the login with the code
+
+  // Already logged in as an admin (two-step) in this browser: straight to the panel.
   const { data: { session } } = await c.auth.getSession();
   if (session) {
     const { data: adminRow } = await c.from("admins").select("id").eq("id", session.user.id).maybeSingle();
@@ -52,47 +95,86 @@
   }
 
   if (new URLSearchParams(location.search).get("denied")) {
-    document.getElementById("deniedNotice").innerHTML =
-      `<div class="notice">That login is not a team member, so it cannot open the admin panel. Ask a main admin to add you under Team &amp; access.</div>`;
+    $("deniedNotice").innerHTML =
+      `<div class="notice">Please log in with your admin email, password and the code from your authenticator app. A login made on the website itself (phone code or Google) does not open the admin panel.</div>`;
   }
 
-  // Lets someone check what they typed instead of guessing at dots.
-  document.getElementById("togglePassword").addEventListener("click", (e) => {
-    const input = document.getElementById("password");
-    const show = input.type === "password";
-    input.type = show ? "text" : "password";
-    e.currentTarget.textContent = show ? "Hide" : "Show";
-  });
+  function show(stepId) {
+    ["loginForm", "setupForm", "scanStep", "codeForm"].forEach((id) => { $(id).hidden = true; });
+    [].concat(stepId).forEach((id) => { $(id).hidden = false; });
+  }
 
-  document.getElementById("loginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById("loginBtn");
-    btn.disabled = true;
-    btn.textContent = "Signing in…";
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
+  function fail(error, fallback) {
+    const m = (error && error.message) || "";
+    if (/invalid login credentials/i.test(m)) return Admin.toast("The email or password is not right. Check both and try again.", true);
+    if (/expired. start again/i.test(m)) { show("loginForm"); return Admin.toast("That took too long. Please log in again.", true); }
+    Admin.toast(m || fallback, true);
+  }
 
-    const { data, error } = await c.auth.signInWithPassword({ email, password });
-    if (error) {
-      btn.disabled = false;
-      btn.textContent = "Log in";
-      /* Supabase answers a wrong email or password with "Invalid login
-         credentials", which is accurate and tells a non-technical person
-         nothing. Anything else (network down, too many attempts) is passed
-         through, because that message is the useful part. */
-      const wrong = /invalid login credentials/i.test(error.message || "");
-      Admin.toast(wrong ? "The email or password is not right. Check both and try again." : (error.message || "Couldn't log in. Please try again."), true);
-      return;
-    }
+  async function finish(data) {
     const { data: adminRow } = await c.from("admins").select("id").eq("id", data.user.id).maybeSingle();
     if (!adminRow) {
       await c.auth.signOut();
-      btn.disabled = false;
-      btn.textContent = "Log in";
       window.location.href = "/admin/login?denied=1";
       return;
     }
     window.location.href = "/admin";
+  }
+
+  $("togglePassword").addEventListener("click", (e) => {
+    const input = $("password");
+    const showIt = input.type === "password";
+    input.type = showIt ? "text" : "password";
+    e.currentTarget.textContent = showIt ? "Hide" : "Show";
+  });
+
+  // Step 1: password.
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("loginBtn");
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    const { data, error } = await c.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    btn.disabled = false;
+    btn.textContent = "Continue";
+    if (error) return fail(error, "Couldn't log in. Please try again.");
+    $("password").value = "";
+    if (data.mfa) {
+      ticket = data.mfa.token;
+      if (data.mfa.required === "setup") { $("lead").textContent = "Set up two-step login"; show("setupForm"); $("setupCode").focus(); }
+      else { $("lead").textContent = "Two-step login"; show("codeForm"); $("mfaCode").focus(); }
+      return;
+    }
+    // A login with a password but no admin access (not a team member).
+    await finish(data);
+  });
+
+  // Step 2 (first time): the setup code unlocks the QR code.
+  $("setupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { data, error } = await c.auth.mfaSetup({ token: ticket, setupCode: $("setupCode").value });
+    if (error) return fail(error, "That setup code did not work.");
+    $("secretText").textContent = data.secret.replace(/(.{4})/g, "$1 ").trim();
+    $("qrBox").innerHTML = "";
+    if (window.qrcode) {
+      const qr = window.qrcode(0, "M");
+      qr.addData(data.otpauth_uri);
+      qr.make();
+      $("qrBox").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    }
+    show(["scanStep", "codeForm"]);
+    $("mfaCode").focus();
+  });
+
+  // Step 3: the 6-digit code finishes the login.
+  $("codeForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("codeBtn");
+    btn.disabled = true;
+    const { data, error } = await c.auth.mfaVerify({ token: ticket, code: $("mfaCode").value.trim() });
+    btn.disabled = false;
+    if (error) { $("mfaCode").value = ""; return fail(error, "That code is not right."); }
+    await finish(data);
   });
 })();
 </script>

@@ -6,7 +6,8 @@
  *   POST /rpc/<name>      database functions (rpc.php)
  *   POST /auth/otp        send an SMS login code
  *   POST /auth/verify     check it and log in
- *   POST /auth/token      admin email + password login
+ *   POST /auth/token      admin email + password login (admins then need POST /auth/mfa)
+ *   POST /auth/mfa        the 6-digit authenticator code     POST /auth/mfa/setup  first-time setup
  *   GET  /auth/user       who am I        PUT /auth/user   change name / password
  *   POST /auth/logout     end this login
  *   GET  /auth/settings   which login methods are on
@@ -17,6 +18,8 @@
 declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
+require __DIR__ . '/totp.php';
+require __DIR__ . '/security.php';
 require __DIR__ . '/auth.php';
 require_once __DIR__ . '/meta.php';
 require __DIR__ . '/policies.php';
@@ -50,6 +53,8 @@ switch ("$method $path") {
     case 'POST /auth/otp':        send_json(auth_send_otp(request_json()));
     case 'POST /auth/verify':     send_json(auth_verify_otp(request_json()));
     case 'POST /auth/token':      send_json(auth_password(request_json()));
+    case 'POST /auth/mfa':        send_json(auth_mfa_verify(request_json()));      // admin two-step code
+    case 'POST /auth/mfa/setup':  send_json(auth_mfa_setup(request_json()));       // first-time setup with a setup code
     case 'GET /auth/user':        send_json(auth_get_user());
     case 'PUT /auth/user':        send_json(auth_update_user(request_json()));
     case 'POST /auth/logout':     send_json(auth_logout());

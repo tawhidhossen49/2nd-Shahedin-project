@@ -196,6 +196,8 @@ function policies(): array
 
         'site_settings' => [
             'select' => $everyone,
+            // Visitors get only what the website shows (pentest 2026-11-27, F-04): admins see everything.
+            'filter' => fn(Ctx $c, array $r) => site_settings_public($c, $r),
             'insert' => fn(Ctx $c, array $r) => $c->can(settings_page((string)($r['key'] ?? ''))),
             'update' => fn(Ctx $c) => settings_where($c),
             'check' => fn(Ctx $c, array $r) => $c->can(settings_page((string)($r['key'] ?? ''))),
@@ -252,4 +254,30 @@ function apply_view(string $view, array $row, Ctx $c): array
         }
     }
     return $row;
+}
+
+/**
+ * What a visitor may read from site_settings. Every field the public pages display stays
+ * (it is on the page anyway); anything else is removed, and the community group links are
+ * for logged-in students only. Returns null to drop the row.
+ */
+function site_settings_public(Ctx $c, array $r): ?array
+{
+    if ($c->isAdmin()) return $r;
+    $keep = [
+        'announcement' => ['enabled', 'text_en', 'text_bn'],
+        'contact' => ['email', 'phone', 'phone_display', 'whatsapp', 'whatsapp_label', 'response_time'],
+        'social' => ['youtube', 'youtube_label', 'facebook', 'facebook_label', 'facebook_profile', 'facebook_profile_label', 'instagram', 'linkedin'],
+        'meta_pixel' => ['enabled', 'pixel_id'],         // the Pixel id is in every page's code anyway; the ad account id is not public
+        'legal' => null,                                 // whole value: the terms and privacy pages
+        'community' => null,
+    ];
+    $key = (string)($r['key'] ?? '');
+    if (!array_key_exists($key, $keep)) return null;
+    if ($key === 'community' && !$c->uid()) return null;
+    if ($keep[$key] === null || !isset($r['value'])) return $r;
+    // JSON values arrive as objects; anything that is not an object holds no fields to remove.
+    if (!($r['value'] instanceof stdClass)) return $r;
+    $r['value'] = (object)array_intersect_key((array)$r['value'], array_flip($keep[$key]));
+    return $r;
 }

@@ -46,27 +46,34 @@ function new_user(string $email): string
     $db->prepare('INSERT INTO users (id, email) VALUES (?, ?)')->execute([$id, $email]);
     return $id;
 }
-function login_as(string $userId): string
+function login_as(string $userId, int $aal = 1): string   // aal 2 = a two-step admin login
 {
     global $db;
     $t = bin2hex(random_bytes(24));
-    $db->prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)')->execute([hash('sha256', $t), $userId]);
+    $db->prepare('INSERT INTO sessions (token_hash, user_id, aal, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)')->execute([hash('sha256', $t), $userId, $aal]);
     return $t;
 }
+// The test main admin's current two-step code (a fresh one each time, as the Team page asks for).
+function main_code(): string { global $mainSecret; return totp_at($mainSecret, intdiv(time(), TOTP_PERIOD)); }
 function location(array $r): string { return preg_match('/^location:\s*(\S+)/mi', $r['headers'], $m) ? $m[1] : ''; }
 function order_row(string $id): array { global $db; return $db->query('SELECT * FROM orders WHERE id = ' . $db->quote($id))->fetch() ?: []; }
 
 $open = "is_published = 1 AND (enrollment_open IS NULL OR enrollment_open = 1) AND (enrollment_deadline IS NULL OR enrollment_deadline > UTC_TIMESTAMP())";
 $paid = $db->query("SELECT id, slug, price_bdt FROM courses WHERE $open AND is_free = 0 AND price_bdt > 0 ORDER BY price_bdt LIMIT 1")->fetch();
 $free = $db->query("SELECT id, slug, students_count FROM courses WHERE $open AND is_free = 1 LIMIT 1")->fetch();
-$main = $db->query("SELECT id FROM admins WHERE role = 'main' ORDER BY created_at LIMIT 1")->fetchColumn();
+// A throwaway main admin with its own authenticator: real admins' codes are on their phones.
+require_once getenv('HOME') . '/shahedin-app/bootstrap.php';
+require_once getenv('HOME') . '/shahedin-app/totp.php';
+$mainSecret = totp_new_secret();
+$main = new_user('paytest-main@example.invalid');
+$db->prepare("INSERT INTO admins (id, email, role, permissions, totp_secret) VALUES (?, 'paytest-main@example.invalid', 'main', '[]', ?)")->execute([$main, totp_encrypt($mainSecret)]);
 
 $buyer = new_user('paytest-buyer@example.invalid');
 $partial = new_user('paytest-partial@example.invalid');
 $db->prepare("INSERT INTO admins (id, email, role, permissions) VALUES (?, 'paytest-partial@example.invalid', 'partial', '[\"courses\"]')")->execute([$partial]);
 $tBuyer = login_as($buyer);
-$tPartial = login_as($partial);
-$tMain = login_as($main);
+$tPartial = login_as($partial, 2);
+$tMain = login_as($main, 2);
 $newAdminEmail = 'paytest-new-admin@example.invalid';
 
 try {
@@ -144,15 +151,15 @@ try {
     echo "Adding admins\n";
     $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'long-enough-1', 'role' => 'partial', 'permissions' => ['orders']], $tPartial);
     ok($r['status'] === 403, 'a partial admin cannot add admins');
-    $r = api('POST', '/functions/admin-users', ['email' => 'not-an-email', 'password' => 'long-enough-1', 'role' => 'partial'], $tMain);
+    $r = api('POST', '/functions/admin-users', ['email' => 'not-an-email', 'password' => 'long-enough-1', 'role' => 'partial', 'totp' => main_code()], $tMain);
     ok($r['status'] === 400, 'bad email refused');
-    $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'short', 'role' => 'partial'], $tMain);
+    $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'short', 'role' => 'partial', 'totp' => main_code()], $tMain);
     ok($r['status'] === 400, 'short password refused');
-    $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'long-enough-1', 'full_name' => 'New Admin', 'role' => 'partial', 'permissions' => ['orders', 'hack']], $tMain);
-    ok($r['status'] === 200 && ($r['json']['admin']['permissions'] ?? null) === ['orders'], 'main admin adds an admin (unknown page names dropped)', $r['json']);
+    $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'long-enough-1', 'full_name' => 'New Admin', 'role' => 'partial', 'permissions' => ['orders', 'hack'], 'totp' => main_code()], $tMain);
+    ok($r['status'] === 200 && ($r['json']['admin']['permissions'] ?? null) === ['orders'] && !empty($r['json']['setup_code']), 'main admin adds an admin (unknown page names dropped) and gets their setup code', $r['json']);
     $r = api('POST', '/auth/token', ['email' => $newAdminEmail, 'password' => 'long-enough-1']);
-    ok($r['status'] === 200, 'the new admin can log in');
-    $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'long-enough-1', 'role' => 'partial'], $tMain);
+    ok($r['status'] === 200 && ($r['json']['mfa_required'] ?? '') === 'setup' && !isset($r['json']['access_token']), "the new admin's password works, but they must set up two-step login first");
+    $r = api('POST', '/functions/admin-users', ['email' => $newAdminEmail, 'password' => 'long-enough-1', 'role' => 'partial', 'totp' => main_code()], $tMain);
     ok($r['status'] === 409 && ($r['json']['code'] ?? '') === 'exists', 'an email that already has a login: code "exists"');
 
     echo "Facebook ads page
@@ -224,7 +231,7 @@ try {
     ok($r['status'] === 200 && !isset($r['json']['is_new_user']), 'the same number again is a login, not a new sign-up');
 } finally {
     // Enrolments first, so the course's student count is recounted by its trigger.
-    $ids = [$buyer, $partial];
+    $ids = [$buyer, $partial, $main];
     $newId = $db->query('SELECT id FROM users WHERE email = ' . $db->quote($newAdminEmail))->fetchColumn();
     if ($newId) $ids[] = $newId;
     $in = implode(',', array_map([$db, 'quote'], $ids));

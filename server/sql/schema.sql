@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash    CHAR(64)     NOT NULL,           -- sha256 of the token; the token itself is never stored
   user_id       CHAR(36)     NOT NULL,
+  aal           TINYINT      NOT NULL DEFAULT 1,  -- 2 = two-step admin login (password + authenticator code)
   created_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   expires_at    DATETIME(6)  NOT NULL,
   last_used_at  DATETIME(6)  NULL,
@@ -96,6 +97,11 @@ CREATE TABLE IF NOT EXISTS admins (
   role         VARCHAR(10)  NOT NULL DEFAULT 'partial',
   permissions  JSON         NOT NULL DEFAULT ('[]'),   -- was text[]: ["courses","orders",...]
   created_at   DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  totp_secret        VARCHAR(255) NULL,   -- encrypted authenticator secret (two-step login)
+  totp_pending       VARCHAR(255) NULL,   -- during first-time setup only
+  totp_last_step     BIGINT       NULL,   -- each code works once
+  setup_code_hash    CHAR(64)     NULL,   -- sha256 of the one-time setup code
+  setup_code_expires DATETIME(6)  NULL,
   PRIMARY KEY (id),
   CONSTRAINT admins_role_chk CHECK (role IN ('main','partial')),
   CONSTRAINT admins_user_fk FOREIGN KEY (id) REFERENCES users(id) ON DELETE CASCADE
@@ -386,4 +392,19 @@ CREATE TABLE IF NOT EXISTS activity_log (
   PRIMARY KEY (id),
   KEY activity_log_created (created_at),
   CONSTRAINT activity_log_action_chk CHECK (action IN ('insert','update','delete'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Security log (2026-11-28)
+CREATE TABLE IF NOT EXISTS security_events (
+  id          BIGINT       NOT NULL AUTO_INCREMENT,
+  created_at  DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  event       VARCHAR(40)  NOT NULL,
+  user_id     CHAR(36)     NULL,
+  email       VARCHAR(255) NULL,
+  ip          VARCHAR(64)  NULL,
+  user_agent  VARCHAR(255) NULL,
+  detail      TEXT         NULL,
+  PRIMARY KEY (id),
+  KEY security_events_created (created_at),
+  KEY security_events_event (event)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

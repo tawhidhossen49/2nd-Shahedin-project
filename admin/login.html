@@ -12,8 +12,6 @@
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/admin/css/admin.css">
 <style>
-  .mfa-qr { display:flex; justify-content:center; margin:12px 0; }
-  .mfa-qr img, .mfa-qr svg { width:200px; height:200px; background:#fff; padding:8px; border-radius:8px; }
   .mfa-secret { font-family:Consolas, monospace; font-size:15px; letter-spacing:1px; word-break:break-all; text-align:center; padding:8px; border:1px dashed currentColor; border-radius:6px; margin:8px 0 14px; user-select:all; }
   .mfa-code { font-size:22px; letter-spacing:6px; text-align:center; }
   .login-step[hidden] { display:none; }
@@ -53,13 +51,12 @@
       <button type="submit" class="btn btn-primary btn-block">Continue</button>
     </form>
 
-    <!-- Step 2b (first time only): scan the QR code -->
+    <!-- Step 2b (first time only): add the account to the authenticator app by typing its key -->
     <div id="scanStep" class="login-step" hidden>
-      <p class="hint">1. On your phone, open <b>Google Authenticator</b> (or Microsoft Authenticator) and tap <b>+</b> → <b>Scan a QR code</b>.</p>
-      <div class="mfa-qr" id="qrBox"></div>
-      <p class="hint" style="text-align:center;">Can't scan? Choose "Enter a setup key" and type:</p>
+      <p class="hint">1. On your phone, open <b>Google Authenticator</b> and tap <b>+</b> → <b>Enter a setup key</b>.</p>
+      <p class="hint">2. Account name: <b>Shahedin Admin</b>. Key: type the letters below (spaces don't matter). Type of key: <b>Time based</b>. Tap <b>Add</b>.</p>
       <div class="mfa-secret" id="secretText"></div>
-      <p class="hint">2. Type the 6-digit code the app now shows:</p>
+      <p class="hint">3. Type the 6-digit code the app now shows:</p>
     </div>
 
     <!-- Step 3: the 6-digit code -->
@@ -78,7 +75,6 @@
 <script src="/js/api-client.js"></script>
 <script src="/js/supabase-config.js"></script>
 <script src="/admin/js/admin-common.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
 <script>
 (async function () {
   if (!Admin.configured()) { Admin.showNotConfigured(); return; }
@@ -149,19 +145,12 @@
     await finish(data);
   });
 
-  // Step 2 (first time): the setup code unlocks the QR code.
+  // Step 2 (first time): the setup code unlocks the key to type into the authenticator app.
   $("setupForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const { data, error } = await c.auth.mfaSetup({ token: ticket, setupCode: $("setupCode").value });
     if (error) return fail(error, "That setup code did not work.");
     $("secretText").textContent = data.secret.replace(/(.{4})/g, "$1 ").trim();
-    $("qrBox").innerHTML = "";
-    if (window.qrcode) {
-      const qr = window.qrcode(0, "M");
-      qr.addData(data.otpauth_uri);
-      qr.make();
-      $("qrBox").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-    }
     show(["scanStep", "codeForm"]);
     $("mfaCode").focus();
   });

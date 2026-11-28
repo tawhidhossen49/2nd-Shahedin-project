@@ -79,9 +79,11 @@ function policies(): array
         ],
 
         'admins' => [
-            // Your own row, or every row for a main admin. Changes go through
-            // the admin_* functions in rpc.php, never straight to the table.
-            'select' => any_of(own('id'), fn(Ctx $c) => $c->isMain() ? ALL : NONE),
+            // Only for a two-step admin login: your own row, or every row for a main admin.
+            // A website login (phone code, Google) of an admin's account sees nothing here, so the
+            // panel sends it to the admin login instead of opening with empty pages.
+            // Changes go through the admin_* functions in rpc.php, never straight to the table.
+            'select' => fn(Ctx $c) => !$c->isAdmin() ? NONE : ($c->isMain() ? ALL : own('id')($c)),
         ],
 
         'bkash_api_log' => [

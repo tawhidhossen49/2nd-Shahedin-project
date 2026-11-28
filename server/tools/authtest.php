@@ -143,6 +143,8 @@ try {
     $r = rest(['table' => 'orders', 'method' => 'select', 'columns' => 'id', 'limit' => 5], $weak);
     $own = (int)q('SELECT COUNT(*) FROM orders WHERE user_id = ?', [$mainId])->fetchColumn();
     ok($r['status'] === 200 && count($r['json']['data']) === $own, "a phone/Google login of an admin's account sees only its own orders");
+    $r = rest(['table' => 'admins', 'method' => 'select', 'columns' => 'id', 'filters' => [['id', 'eq', $mainId]]], $weak);
+    ok($r['status'] === 200 && $r['json']['data'] === [], '...does not even see itself as an admin (the panel sends it to the admin login, no empty pages)');
     $r = api('POST', '/functions/admin-users', ['email' => 'authtest-x@example.invalid', 'password' => 'Long-enough-pass-1', 'role' => 'main', 'totp' => code_at($mainSecret, 0)], $weak);
     ok($r['status'] === 403, '...and cannot add admins, even with a code');
     $r = api('PUT', '/auth/user', ['password' => 'Another-long-pass-1'], $weak);

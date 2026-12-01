@@ -15,6 +15,8 @@
   const c = Admin.client();
   let students = [];
   let searchTerm = "";
+  // The Courses page links here with ?course=<id> to open one course's students.
+  let courseFilter = new URLSearchParams(location.search).get("course") || "";
 
   const [profilesRes, enrollmentsRes, ordersRes, coursesRes] = await Promise.all([
     c.from("profiles").select("*").order("created_at", { ascending: false }),
@@ -81,34 +83,87 @@
       </div>
       ${heardSummary()}
 
-      <div class="form-field" style="max-width:320px; margin-bottom:16px;">
-        <input type="text" id="studentSearch" placeholder="Search name, phone, email, city…">
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:16px;">
+        <div class="form-field" style="max-width:320px; margin:0; flex:1 1 220px;">
+          <select id="courseFilter" aria-label="Course">
+            <option value="">All students</option>
+            ${allCourses.map((course) => {
+              const n = students.filter((s) => s.enrollments.some((e) => e.course_id === course.id)).length;
+              return `<option value="${Admin.escapeHtml(course.id)}"${course.id === courseFilter ? " selected" : ""}>${Admin.escapeHtml(courseName(course))} (${n})</option>`;
+            }).join("")}
+          </select>
+        </div>
+        <div class="form-field" style="max-width:320px; margin:0; flex:1 1 220px;">
+          <input type="text" id="studentSearch" aria-label="Search students" placeholder="Search name, phone, email, city…">
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="exportStudentsBtn">Export CSV</button>
       </div>
+      <p class="row-sub" id="studentCount" style="margin:-4px 0 12px;"></p>
 
       <div id="studentTableWrap"></div>`;
+
+    // An old link to a course that was deleted since: show everyone instead of nothing.
+    if (!allCourses.some((course) => course.id === courseFilter)) courseFilter = "";
 
     document.getElementById("studentSearch").addEventListener("input", (e) => {
       searchTerm = e.target.value;
       renderTable();
     });
+    document.getElementById("courseFilter").addEventListener("change", (e) => {
+      courseFilter = e.target.value;
+      renderTable();
+    });
+    document.getElementById("exportStudentsBtn").addEventListener("click", exportCsv);
 
     renderTable();
   }
 
+  /* The students the table shows: the chosen course's students, then the search.
+     The CSV export uses the same list, so it always matches what is on screen. */
+  function shownStudents() {
+    const term = searchTerm.trim().toLowerCase();
+    return students
+      .filter((s) => !courseFilter || s.enrollments.some((e) => e.course_id === courseFilter))
+      // Search covers the details students fill in themselves, so you can
+      // find everyone in Chattogram or look someone up by their email.
+      .filter((s) => !term || [s.full_name, s.phone, s.email, s.city, s.institution, s.profession]
+        .filter(Boolean).join(" ").toLowerCase().includes(term));
+  }
+
+  function selectedCourseName() {
+    return courseName(allCourses.find((course) => course.id === courseFilter));
+  }
+
+  function exportCsv() {
+    const shown = shownStudents();
+    if (!shown.length) { Admin.toast("No students to export.", true); return; }
+    // A name starting with = + - @ would run as a formula in Excel; a leading ' stops that.
+    const text = (v) => { const s = String(v || ""); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+    const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    // ="017..." keeps the leading 0, which Excel would otherwise drop. Only digits get here.
+    const phone = (v) => { const p = formatPhone(v); return /^\+?\d+$/.test(p) ? `="${p}"` : ""; };
+    const csv = [["Name", "Email", "Phone"].map(cell).join(",")]
+      .concat(shown.map((s) => [text(s.full_name), text(s.email), phone(s.phone)].map(cell).join(",")))
+      .join("\r\n");
+    const label = courseFilter ? selectedCourseName().replace(/[\\/:*?"<>|]+/g, " ").trim() : "all";
+    // ﻿ so Excel opens the Bangla text as UTF-8 instead of mojibake.
+    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `shahedin-students-${label}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function renderTable() {
     const wrap = document.getElementById("studentTableWrap");
-    const term = searchTerm.trim().toLowerCase();
-    const filtered = !term
-      ? students
-      // Search now covers the details students fill in themselves, so you can
-      // find everyone in Chattogram or look someone up by their email.
-      : students.filter((s) =>
-          [s.full_name, s.phone, s.email, s.city, s.institution, s.profession]
-            .filter(Boolean).join(" ").toLowerCase().includes(term)
-        );
+    const filtered = shownStudents();
+    document.getElementById("studentCount").textContent = courseFilter
+      ? `${filtered.length} student${filtered.length === 1 ? "" : "s"} enrolled in ${selectedCourseName()}${searchTerm.trim() ? " (matching your search)" : ""}`
+      : "";
 
     wrap.innerHTML = !filtered.length
-      ? `<div class="empty-state">${students.length ? "No students match your search." : "No students have signed up yet."}</div>`
+      ? `<div class="empty-state">${!students.length ? "No students have signed up yet." : searchTerm.trim() ? "No students match your search." : "No students are enrolled in this course yet."}</div>`
       : `<table class="admin-table">
           <thead><tr><th>Name</th><th>Contact</th><th>Location</th><th>Joined</th><th>Found us via</th><th>Courses</th><th>Total spent</th><th></th></tr></thead>
           <tbody>

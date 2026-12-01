@@ -145,7 +145,7 @@
     const csv = [["Name", "Email", "Phone"].map(cell).join(",")]
       .concat(shown.map((s) => [text(s.full_name), text(s.email), phone(s.phone)].map(cell).join(",")))
       .join("\r\n");
-    const label = courseFilter ? selectedCourseName().replace(/[\\/:*?"<>|]+/g, " ").trim() : "all";
+    const label = courseFilter ? selectedCourseName().replace(/[\\/:*?"<>|\s]+/g, " ").trim() : "all";
     // ﻿ so Excel opens the Bangla text as UTF-8 instead of mojibake.
     const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");

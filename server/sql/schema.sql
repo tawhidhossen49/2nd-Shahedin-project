@@ -200,12 +200,16 @@ CREATE TABLE IF NOT EXISTS coupons (
   used_count      INT           NOT NULL DEFAULT 0,
   is_active       TINYINT(1)    NOT NULL DEFAULT 1,
   applies_to      VARCHAR(10)   NOT NULL DEFAULT 'all',
+  course_id       CHAR(36)      NULL,             -- one course only; NULL = every course
   expires_at      DATETIME(6)   NULL,
   note            TEXT          NULL,
   created_at      DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   updated_at      DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   PRIMARY KEY (code),
   KEY coupons_active (is_active),
+  KEY coupons_course (course_id),
+  CONSTRAINT coupons_course_fk FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+  CONSTRAINT coupons_course_chk CHECK (course_id IS NULL OR applies_to = 'course'),
   CONSTRAINT coupons_type_chk CHECK (discount_type IN ('percent','fixed')),
   CONSTRAINT coupons_value_chk CHECK (discount_value > 0),
   CONSTRAINT coupons_applies_chk CHECK (applies_to IN ('all','course','product'))

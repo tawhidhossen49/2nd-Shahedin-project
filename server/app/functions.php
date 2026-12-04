@@ -146,7 +146,7 @@ function pay_create(string $userId, stdClass $b): never
     if ($asked !== '') {
         // The same check the checkout page previews with, so shown and charged discounts agree.
         try {
-            $v = validate_coupon($asked, $subtotal, $kind);
+            $v = validate_coupon($asked, $subtotal, $kind, $kind === 'course' ? $itemId : null);
         } catch (Throwable $e) {
             error_log('bkash-payment: coupon validation failed: ' . $e->getMessage());
             fn_fail(PAY_MSG['coupon'], 502);

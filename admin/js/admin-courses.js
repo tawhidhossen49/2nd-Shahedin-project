@@ -295,7 +295,7 @@
           <section class="form-section" id="sec_lessons">
             <h3 class="form-section-title"><span class="step-num">3</span> Lessons</h3>
             <p class="form-section-help">What students get inside the course, in this order. Use the buttons to add a lesson, and the arrows to move one up or down.
-              On a paid course every lesson is locked until someone buys — except a video you mark as a <strong>free preview</strong>, which anyone can watch.</p>
+              On a paid course every lesson is locked until someone buys — except the lessons you mark as a <strong>free preview</strong> (any kind, as many as you like), which anyone can open.</p>
             <div id="contentBlockList"></div>
             <div class="add-row">
               <span class="hint">Add:</span>
@@ -570,20 +570,11 @@
 
   function blockFieldsHTML(type, existing) {
     if (type === "video") {
-      /* free_preview is the one lesson setting that changes who can watch.
-         Ticked, the courses_safe view sends this lesson's link to everyone,
-         enrolled or not (schema.sql section 35). It is a checkbox and not a
-         .cb-field on purpose: collectContentBlocks reads .cb-field inputs by
-         their .value, which for a checkbox is always "on". */
       return `
         <div class="form-field full" style="margin-bottom:10px;">
           <label>YouTube link</label>
           <input type="url" class="cb-field" data-field="youtube_url" placeholder="https://www.youtube.com/watch?v=..." value="${Admin.escapeHtml(existing?.youtube_url || "")}">
-        </div>
-        <label class="form-check preview-check">
-          <input type="checkbox" class="cb-free-preview" ${existing?.free_preview ? "checked" : ""}>
-          <span><b>Free preview</b><span class="hint">Anyone can watch this video without buying the course. Leave it unticked and it stays locked until they buy.</span></span>
-        </label>`;
+        </div>`;
     }
     if (type === "live_class") {
       return `
@@ -610,6 +601,19 @@
     return ""; // quiz body is built separately
   }
 
+  /* free_preview is the one lesson setting that changes who can open it.
+     Ticked, the server sends this lesson whole to everyone, enrolled or not
+     (apply_view in server/app/policies.php). Any kind of lesson can be one.
+     It is a checkbox and not a .cb-field on purpose: collectContentBlocks
+     reads .cb-field inputs by their .value, which for a checkbox is "on". */
+  function freePreviewHTML(existing) {
+    return `
+      <label class="form-check preview-check" style="margin-top:10px;">
+        <input type="checkbox" class="cb-free-preview" ${existing?.free_preview ? "checked" : ""}>
+        <span><b>Free preview</b><span class="hint">Anyone can open this lesson without buying the course. Leave it unticked and it stays locked until they buy.</span></span>
+      </label>`;
+  }
+
   function addContentBlock(type, existing) {
     const el = document.createElement("div");
     el.className = "module-block";
@@ -624,7 +628,8 @@
         <button type="button" class="icon-btn move-down" title="Move down">↓</button>
         <button type="button" class="icon-btn remove-block" title="Remove">✕</button>
       </div>
-      <div class="cb-body">${blockFieldsHTML(type, existing)}</div>`;
+      <div class="cb-body">${blockFieldsHTML(type, existing)}</div>
+      ${freePreviewHTML(existing)}`;
     document.getElementById("contentBlockList").appendChild(el);
 
     // The green "Free preview" tag on the lesson's header follows the tick
@@ -711,6 +716,8 @@
     return Array.from(document.querySelectorAll("#contentBlockList > .module-block")).map((el) => {
       const type = el.dataset.type;
       const base = { id: el.dataset.blockId, type, title: el.querySelector(".cb-title").value.trim() || (BLOCK_TYPES[type] || "Untitled") };
+      // Only stored when ticked, so a lesson nobody marked is saved exactly as it always was.
+      if (el.querySelector(":scope > .preview-check .cb-free-preview")?.checked) base.free_preview = true;
 
       if (type === "quiz") {
         base.questions = Array.from(el.querySelectorAll(".quiz-editor-list > div")).map((qRow) => {
@@ -724,10 +731,6 @@
       }
 
       el.querySelectorAll(".cb-field").forEach((input) => { base[input.dataset.field] = input.value.trim(); });
-      // Only ever true on a video, and only stored when ticked, so a lesson
-      // nobody marked is saved exactly as it always was.
-      const previewBox = el.querySelector(".cb-free-preview");
-      if (type === "video" && previewBox && previewBox.checked) base.free_preview = true;
       return base;
     });
   }

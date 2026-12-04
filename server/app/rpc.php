@@ -12,7 +12,8 @@ function rpc_handle(string $name, stdClass $a)
 {
     $ctx = current_ctx();
     return match ($name) {
-        'validate_coupon' => validate_coupon((string)($a->p_code ?? ''), (int)($a->p_subtotal ?? 0), isset($a->p_kind) ? (string)$a->p_kind : null),
+        'validate_coupon' => validate_coupon((string)($a->p_code ?? ''), (int)($a->p_subtotal ?? 0), isset($a->p_kind) ? (string)$a->p_kind : null,
+                                             is_scalar($a->p_course ?? null) ? (string)$a->p_course : null),
         'admin_add_existing' => admin_add_existing($ctx, $a),
         'admin_set_access' => admin_set_access($ctx, $a),
         'admin_remove' => admin_remove($ctx, (string)($a->p_admin_id ?? ''), $a),
@@ -26,8 +27,11 @@ function rpc_handle(string $name, stdClass $a)
     };
 }
 
-/** Is this coupon usable, and how much does it take off? Never guesses in the buyer's favour. */
-function validate_coupon(string $code, int $subtotal, ?string $kind): array
+/**
+ * Is this coupon usable, and how much does it take off? Never guesses in the buyer's favour.
+ * $course is the course being bought (its id or slug); a one-course code needs it.
+ */
+function validate_coupon(string $code, int $subtotal, ?string $kind, ?string $course = null): array
 {
     $code = strtoupper(trim($code));
     if ($code === '') return ['valid' => false, 'reason' => 'empty'];
@@ -39,6 +43,12 @@ function validate_coupon(string $code, int $subtotal, ?string $kind): array
     // A code for courses only (or products only) needs to be told what is being bought.
     if ($v['applies_to'] !== 'all' && $v['applies_to'] !== $kind) {
         return ['valid' => false, 'reason' => 'wrong_scope', 'applies_to' => $v['applies_to']];
+    }
+    // A code for one course: any other course (or no course named) is refused.
+    if ($v['course_id'] !== null) {
+        $same = $kind === 'course' && $course !== null && $course !== ''
+            && q('SELECT 1 FROM courses WHERE id = ? AND (id = ? OR slug = ?)', [$v['course_id'], $course, $course])->fetchColumn();
+        if (!$same) return ['valid' => false, 'reason' => 'wrong_course'];
     }
     if ($subtotal < (int)$v['min_order_bdt']) return ['valid' => false, 'reason' => 'min_order', 'min_order_bdt' => (int)$v['min_order_bdt']];
 

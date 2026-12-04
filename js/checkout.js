@@ -212,6 +212,8 @@
         p_code: code,
         p_subtotal: subtotal(),
         p_kind: item.kind,
+        // A code made for one course only works on that course.
+        p_course: item.kind === "course" ? item.slug : null,
       });
       if (error) throw error;
 
@@ -222,6 +224,8 @@
         let message;
         if (reason === "min_order") {
           message = `এই কুপনটি ব্যবহার করতে সর্বনিম্ন ${taka(data.min_order_bdt)} মূল্যের অর্ডার প্রয়োজন।`;
+        } else if (reason === "wrong_course") {
+          message = "এই কুপনটি অন্য একটি কোর্সের জন্য, এই কোর্সে ব্যবহার করা যাবে না।";
         } else if (reason === "wrong_scope") {
           message = SCOPE_ERRORS[data.applies_to] || "এই কুপনটি এই অর্ডারে প্রযোজ্য নয়।";
         } else {

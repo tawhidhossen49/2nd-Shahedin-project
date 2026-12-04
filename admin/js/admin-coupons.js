@@ -33,9 +33,14 @@
 
   const c = Admin.client();
   let coupons = [];
+  let courses = [];   // for "which course" on a course coupon
 
   async function load() {
-    const { data, error } = await c.from("coupons").select("*").order("created_at", { ascending: false });
+    const [{ data, error }, coursesRes] = await Promise.all([
+      c.from("coupons").select("*").order("created_at", { ascending: false }),
+      c.from("courses").select("id, title_bn, title_en").order("sort_order", { ascending: true }),
+    ]);
+    courses = (coursesRes && coursesRes.data) || [];
     if (error) {
       content.innerHTML = `<div class="notice">Couldn't load coupons: ${Admin.escapeHtml(error.message)}<br><br>
         If this says the table doesn't exist, re-run <code>schema.sql</code> in the Supabase SQL editor —
@@ -47,6 +52,10 @@
   }
 
   const money = (n) => "৳" + Number(n || 0).toLocaleString("en-US");
+  const courseTitle = (id) => {
+    const course = courses.find((x) => x.id === id);
+    return course ? course.title_bn || course.title_en : "a course";
+  };
 
   function statusOf(v) {
     if (!v.is_active) return { label: "Off", cls: "badge-draft" };
@@ -63,7 +72,7 @@
     {
       id: "course",
       title: "Course coupons",
-      blurb: "Only work when the customer is buying a course. Ignored in the store.",
+      blurb: "Only work when the customer is buying a course — every course, or just the one you pick. Ignored in the store.",
       add: "+ Add course coupon",
       empty: 'No course coupons yet. Click "+ Add course coupon" to create one.',
     },
@@ -127,6 +136,7 @@
   function rowHtml(v) {
     const s = statusOf(v);
     const conditions = [
+      v.course_id ? `only ${courseTitle(v.course_id)}` : "",
       v.min_order_bdt ? `min ${money(v.min_order_bdt)}` : "",
       v.expires_at ? `until ${new Date(v.expires_at).toLocaleDateString()}` : "no expiry",
     ].filter(Boolean).join(" · ");
@@ -201,6 +211,13 @@
                 <option value="all"     ${scope === "all" ? "selected" : ""}>Everything (courses and products)</option>
               </select>
             </div>
+            <div class="form-field full" id="courseField">
+              <label for="f_course">Which course <span class="hint">a code for one course does not work on any other</span></label>
+              <select id="f_course">
+                <option value="">Every course</option>
+                ${courses.map((course) => `<option value="${Admin.escapeHtml(course.id)}" ${v?.course_id === course.id ? "selected" : ""}>${Admin.escapeHtml(course.title_bn || course.title_en)}</option>`).join("")}
+              </select>
+            </div>
             <div class="form-field">
               <label for="f_type">Discount type</label>
               <select id="f_type">
@@ -258,6 +275,12 @@
     typeEl.addEventListener("change", syncType);
     syncType();
 
+    // "Which course" only means something for a course coupon.
+    const scopeEl = backdrop.querySelector("#f_scope");
+    const syncScope = () => { backdrop.querySelector("#courseField").hidden = scopeEl.value !== "course"; };
+    scopeEl.addEventListener("change", syncScope);
+    syncScope();
+
     backdrop.querySelector("#couponForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = e.submitter;
@@ -268,7 +291,8 @@
       const expRaw = backdrop.querySelector("#f_expires").value;
       const payload = {
         code: codeVal,
-        applies_to: backdrop.querySelector("#f_scope").value,
+        applies_to: scopeEl.value,
+        course_id: scopeEl.value === "course" ? backdrop.querySelector("#f_course").value || null : null,
         discount_type: typeEl.value,
         discount_value: Math.max(1, parseInt(valueEl.value || "1", 10)),
         min_order_bdt: Math.max(0, parseInt(backdrop.querySelector("#f_min").value || "0", 10)),

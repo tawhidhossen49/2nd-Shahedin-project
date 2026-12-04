@@ -242,7 +242,8 @@ function apply_view(string $view, array $row, Ctx $c): array
             $blocks = is_array($row['content_blocks']) ? $row['content_blocks'] : [];
             $row['content_blocks'] = array_map(function ($b) {
                 $b = (object)$b;
-                if (($b->type ?? null) === 'video' && (($b->free_preview ?? null) === true || ($b->free_preview ?? null) === 'true')) return $b;
+                // A lesson the admin marked "free preview" (any kind) goes out whole.
+                if (($b->free_preview ?? null) === true || ($b->free_preview ?? null) === 'true') return $b;
                 return (object)['id' => $b->id ?? null, 'type' => $b->type ?? null, 'title' => $b->title ?? null, 'locked' => true];
             }, $blocks);
         }

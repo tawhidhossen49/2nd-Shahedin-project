@@ -40,7 +40,7 @@ function column_types(): array
 {
     static $types = null;
     if ($types !== null) return $types;
-    $cacheKey = 'shahedin_types_v4';
+    $cacheKey = 'shahedin_types_v5';
     if (function_exists('apcu_fetch')) {
         $cached = apcu_fetch($cacheKey, $ok);
         if ($ok) return $types = $cached;

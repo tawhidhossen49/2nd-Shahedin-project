@@ -69,7 +69,7 @@ try {
     $r = rest(['table' => 'courses_safe', 'method' => 'select', 'columns' => '*', 'order' => [['sort_order', true]]]);
     ok($r['status'] === 200 && count($r['json']['data']) >= 1, 'sees published courses');
     $paid = array_values(array_filter($r['json']['data'], fn($x) => $x['id'] === $paidCourse))[0] ?? null;
-    $locked = $paid ? array_filter($paid['content_blocks'], fn($b) => empty($b['locked']) && !(($b['type'] ?? '') === 'video' && !empty($b['free_preview']))) : [1];
+    $locked = $paid ? array_filter($paid['content_blocks'], fn($b) => empty($b['locked']) && empty($b['free_preview'])) : [1];
     ok($paid !== null && !$locked, 'paid lessons are locked (only free previews open)');
     ok(is_bool($paid['is_free'] ?? null) && is_string($paid['created_at'] ?? null) && str_ends_with($paid['created_at'], '+00:00'), 'true/false and dates come back as Supabase sent them');
 

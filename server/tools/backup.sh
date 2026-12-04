@@ -4,12 +4,16 @@
 # Keeps the last 14 days in ~/shahedin-private/backups (not reachable from the web).
 set -euo pipefail
 umask 077
+# Cron's PATH finds /usr/bin/php, a CGI build without -r, and every nightly run failed
+# (found 2026-12-04). /usr/local/bin first gives the same php as a login shell.
+export PATH="/usr/local/bin:/usr/bin:/bin"
 P="$HOME/shahedin-private"
 OUT="$P/backups"
 mkdir -p "$OUT"
 
 # The password goes in a private options file, so it never shows in the process list.
 CNF="$P/.backup.cnf"
+trap 'rm -f "$CNF"' EXIT   # never leave the password file behind, even when a step fails
 php -r '$c = require getenv("HOME")."/shahedin-private/db.php";
   echo "[client]\nhost={$c["host"]}\nuser={$c["user"]}\npassword=\"".addcslashes($c["pass"], "\"\\\\")."\"\n";' > "$CNF"
 NAME=$(php -r '$c = require getenv("HOME")."/shahedin-private/db.php"; echo $c["name"];')

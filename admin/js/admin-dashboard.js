@@ -71,7 +71,7 @@
     { key: "submissions", href: "/admin/submissions", icon: "mail", title: "Read messages", desc: "Messages people sent from the Contact page.", flag: unreadMessages ? `${unreadMessages} new` : "" },
     { key: "products", href: "/admin/products?new=1", icon: "bag", title: "Add a store product", desc: "A book, notes, or anything else you sell." },
     { key: "coupons", href: "/admin/coupons", icon: "tag", title: "Make a discount coupon", desc: "A code that gives buyers money off." },
-    { key: "reviews", href: "/admin/reviews", icon: "star", title: "Approve reviews", desc: "Choose which student reviews show on the site." },
+    { key: "reviews", href: "/admin/reviews", icon: "star", title: "Reviews", desc: "Approve student reviews, or add reviews yourself for courses and products." },
     { key: "home", href: "/admin/home", icon: "home", title: "Edit the homepage", desc: "Change the text, photos and sections visitors see first." },
     { key: "settings", href: "/admin/settings", icon: "phone", title: "Change contact details", desc: "Phone, email, WhatsApp and social media links." },
     { key: "analytics", href: "/admin/analytics", icon: "chart", title: "See visitor numbers", desc: "How many people visit, and which pages." },

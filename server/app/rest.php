@@ -24,6 +24,7 @@ const EMBEDS = [
     'enrollments' => ['courses' => 'course_id'],
     'orders' => ['courses' => 'item_id'],
     'course_reviews' => ['courses' => 'course_id'],
+    'product_reviews' => ['products' => 'product_id'],
 ];
 
 /**
@@ -40,7 +41,7 @@ function column_types(): array
 {
     static $types = null;
     if ($types !== null) return $types;
-    $cacheKey = 'shahedin_types_v5';
+    $cacheKey = 'shahedin_types_v6';
     if (function_exists('apcu_fetch')) {
         $cached = apcu_fetch($cacheKey, $ok);
         if ($ok) return $types = $cached;

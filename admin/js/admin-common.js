@@ -22,7 +22,7 @@ window.Admin = (function () {
       { href: "courses.html", key: "courses", label: "Courses", icon: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" },
       { href: "products.html", key: "products", label: "Store products", icon: "M6 2 3 7v13a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7l-3-5H6zM3 7h18M16 11a4 4 0 0 1-8 0" },
       { href: "coupons.html", key: "coupons", label: "Discount coupons", icon: "M20 12a2 2 0 0 1 2-2V7a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v3a2 2 0 0 1 0 4v3a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-3a2 2 0 0 1-2-2zM13 7v2M13 15v2" },
-      { href: "reviews.html", key: "reviews", label: "Course reviews", icon: "M12 2l2.9 6.3 6.9.9-5 4.9 1.2 6.9-6-3.2-6 3.2 1.2-6.9-5-4.9 6.9-.9z" },
+      { href: "reviews.html", key: "reviews", label: "Reviews", icon: "M12 2l2.9 6.3 6.9.9-5 4.9 1.2 6.9-6-3.2-6 3.2 1.2-6.9-5-4.9 6.9-.9z" },
     ] },
     { title: "People & sales", items: [
       { href: "orders.html", key: "orders", label: "Orders & payments", icon: "M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" },
@@ -51,7 +51,7 @@ window.Admin = (function () {
     { key: "courses", label: "Courses", desc: "Add and edit courses, lessons and prices." },
     { key: "products", label: "Store products", desc: "Add and edit the books, notes and other items in the store." },
     { key: "coupons", label: "Discount coupons", desc: "Create and switch off discount codes." },
-    { key: "reviews", label: "Course reviews", desc: "Approve, hide or delete what students wrote." },
+    { key: "reviews", label: "Reviews", desc: "Approve student reviews and add your own, for courses and products." },
     { key: "orders", label: "Orders & payments", desc: "See every payment and send refunds." },
     { key: "students", label: "Students", desc: "See who signed up, and give or remove course access by hand." },
     { key: "submissions", label: "Contact messages", desc: "Read and delete messages sent from the Contact page." },

@@ -1019,6 +1019,8 @@
             <span class="pay-icon pay-bkash">bKash</span>
           </div>`;
       }
+      window.SHAHEDIN_CURRENT_PRODUCT = { dbId: p.dbId || null, slug: p.id, title: p.title };
+      document.dispatchEvent(new Event("product-mounted"));
     }
 
     document.dispatchEvent(new Event("contentready"));

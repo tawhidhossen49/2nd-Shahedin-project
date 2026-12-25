@@ -95,6 +95,12 @@
       </div>
     </div>
   </section>
+  <!-- Reviews the admin wrote for this product. Hidden until js/product-reviews.js
+       finds at least one published review. -->
+  <section class="container section-pad" data-mount="product-reviews-wrap" hidden style="max-width:820px;">
+    <h2 class="section-title section-title-sm">রিভিউ</h2>
+    <div data-mount="product-reviews"></div>
+  </section>
   </main>
 
 
@@ -153,5 +159,6 @@
   <script src="/js/support-widget.js"></script>
   
   <script src="/js/render.js"></script>
+  <script src="/js/product-reviews.js"></script>
 </body>
 </html>

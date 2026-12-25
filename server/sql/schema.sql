@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS enrollments (
 CREATE TABLE IF NOT EXISTS course_reviews (
   id            CHAR(36)     NOT NULL DEFAULT (UUID()),
   course_id     CHAR(36)     NOT NULL,
-  user_id       CHAR(36)     NOT NULL,
+  user_id       CHAR(36)     NULL,             -- NULL = written by the admin
   student_name  TEXT         NOT NULL,
   rating        INT          NOT NULL,
   review_text   TEXT         NOT NULL,
@@ -248,6 +248,22 @@ CREATE TABLE IF NOT EXISTS course_reviews (
   CONSTRAINT course_reviews_rating_chk CHECK (rating BETWEEN 1 AND 5),
   CONSTRAINT course_reviews_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT course_reviews_course_fk FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Store products had no reviews. Only the admin writes these.
+CREATE TABLE IF NOT EXISTS product_reviews (
+  id            CHAR(36)     NOT NULL DEFAULT (UUID()),
+  product_id    CHAR(36)     NOT NULL,
+  student_name  TEXT         NOT NULL,
+  rating        INT          NOT NULL,
+  review_text   TEXT         NOT NULL,
+  is_approved   TINYINT(1)   NOT NULL DEFAULT 1,
+  created_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY product_reviews_product (product_id),
+  CONSTRAINT product_reviews_rating_chk CHECK (rating BETWEEN 1 AND 5),
+  CONSTRAINT product_reviews_product_fk FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------- money ----------

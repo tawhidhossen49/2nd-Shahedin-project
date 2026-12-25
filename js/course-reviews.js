@@ -87,7 +87,7 @@
       <div class="t-card" style="max-width:none; margin-bottom:14px;">
         <p class="t-quote" style="color:var(--accent-2); font-size:.85rem; letter-spacing:1px; font-style:normal;">${starsDisplay(r.rating)}</p>
         <p class="t-quote">"${escapeHtml(r.review_text)}"</p>
-        <div class="t-person"><div class="t-avatar">${escapeHtml((r.student_name || "?").slice(0, 1))}</div><div><div class="t-name">${escapeHtml(r.student_name)}</div><div class="t-role">যাচাইকৃত শিক্ষার্থী</div></div></div>
+        <div class="t-person"><div class="t-avatar">${escapeHtml((r.student_name || "?").slice(0, 1))}</div><div><div class="t-name">${escapeHtml(r.student_name)}</div><div class="t-role">${r.user_id ? "যাচাইকৃত শিক্ষার্থী" : "শিক্ষার্থী"}</div></div></div>
       </div>`
       )
       .join("");

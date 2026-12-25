@@ -122,6 +122,15 @@ function policies(): array
             'delete' => any_of(own(), admin_page('reviews')),
         ],
 
+        // Written only in the admin panel; visitors see the published ones.
+        'product_reviews' => [
+            'select' => any_of(fn(Ctx $c) => ['t.is_approved = 1', []], admin_page('reviews')),
+            'insert' => fn(Ctx $c, array $r) => $c->can('reviews'),
+            'update' => admin_page('reviews'),
+            'check' => fn(Ctx $c, array $r) => $c->can('reviews'),
+            'delete' => admin_page('reviews'),
+        ],
+
         // The raw table is for the admin panel. Visitors read courses_safe.
         'courses' => [
             'select' => $isAdmin,

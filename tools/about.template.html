@@ -42,9 +42,6 @@
 
   <section class="ab-hero" aria-labelledby="ab-name">
     <div class="ab-hero-stage" aria-hidden="true"></div>
-    <figure class="ab-portrait ab-in" style="--i:2">
-      <img src="{{t:image_url}}" alt="{{t:image_alt}}" data-ab-img="image_url" data-ab-alt="image_alt" width="800" height="1024" fetchpriority="high" decoding="async">
-    </figure>
     <div class="container ab-hero-inner">
       <div class="ab-hero-copy">
         <h1 id="ab-name" class="ab-name ab-in"><span class="ab-name-text" data-ab-text="name">{{t:name}}</span></h1>
@@ -55,6 +52,9 @@
           <a href="{{href:cta2_href}}" class="btn btn-ghost btn-lg" data-ab-text="cta2_label" data-ab-href="cta2_href">{{t:cta2_label}}</a>
         </div>
       </div>
+      <figure class="ab-portrait ab-in" style="--i:2">
+        <img src="{{t:image_url}}" alt="{{t:image_alt}}" data-ab-img="image_url" data-ab-alt="image_alt" width="800" height="1024" fetchpriority="high" decoding="async">
+      </figure>
       <dl class="ab-facts ab-in" style="--i:4" data-ab-list="facts" data-ab-sig="{{sig:facts}}">{{list:facts}}</dl>
     </div>
   </section>
@@ -66,7 +66,9 @@
   <section class="section-pad ab-story" data-ab-section="story" aria-labelledby="ab-story-title">
     <div class="container ab-story-grid">
       <figure class="ab-story-photo reveal">
-        <div class="ab-story-frame"><img src="{{t:story_image_url}}" alt="{{t:story_image_alt}}" data-ab-img="story_image_url" data-ab-alt="story_image_alt" width="800" height="1000" loading="lazy" decoding="async"></div>
+        <!-- From Uiverse.io by dylanharriscameron - https://uiverse.io/dylanharriscameron/stupid-mole-90
+             MIT License, Copyright (c) dylanharriscameron (Dylan) -->
+        <div class="ab-story-frame"><span class="ab-blob" aria-hidden="true"></span><img src="{{t:story_image_url}}" alt="{{t:story_image_alt}}" data-ab-img="story_image_url" data-ab-alt="story_image_alt" width="800" height="1000" loading="lazy" decoding="async"></div>
       </figure>
       <div class="ab-story-text">
         <h2 id="ab-story-title" class="reveal" data-ab-text="story_title">{{t:story_title}}</h2>

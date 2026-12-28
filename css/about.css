@@ -43,22 +43,28 @@
     radial-gradient(46rem 36rem at 80% 70%, var(--accent-dim), transparent 72%);
 }
 
-/* The portrait has no frame: its edges dissolve into the page. */
-.ab-portrait{
-  position:absolute; z-index:-1; margin:0;
-  inset-block:calc(var(--nav-h) * 0.6) 0; inset-inline-end:0;
-  inline-size:min(54vw, 880px);
+/* Words left, the whole portrait (never cropped) right, the facts in one
+   row underneath. The photo is part of the grid, so text and photo can
+   never collide; only a thin rim of it fades into the page. */
+.ab-hero-inner{
+  position:relative; display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"copy photo" "facts facts";
+  column-gap:var(--space-9); row-gap:var(--space-8);
+  inline-size:100%;
 }
+.ab-hero-copy{grid-area:copy; align-self:center; position:relative; z-index:1; container-type:inline-size;}
+/* Google Translate swaps the name for a wider word inside <font>; keep it
+   inside its column so it never runs onto the photo. */
+.ab-name:has(font){font-size:min(var(--ab-name), 19cqi);}
+.ab-portrait{grid-area:photo; align-self:end; justify-self:end; margin:0; position:relative; z-index:0;}
 .ab-portrait img{
-  inline-size:100%; block-size:100%;
-  object-fit:cover; object-position:50% 14%;
-  -webkit-mask-image:linear-gradient(to right, transparent 0%, #000 34%), linear-gradient(to bottom, transparent 0%, #000 16%, #000 64%, transparent 100%);
+  display:block; block-size:min(64svh, 620px); inline-size:auto; aspect-ratio:800/1024; max-inline-size:100%;
+  -webkit-mask-image:linear-gradient(to right, transparent 0%, #000 12%, #000 92%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 6%, #000 86%, transparent 100%);
   -webkit-mask-composite:source-in;
-          mask-image:linear-gradient(to right, transparent 0%, #000 34%), linear-gradient(to bottom, transparent 0%, #000 16%, #000 64%, transparent 100%);
+          mask-image:linear-gradient(to right, transparent 0%, #000 12%, #000 92%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 6%, #000 86%, transparent 100%);
           mask-composite:intersect;
 }
-
-.ab-hero-inner{position:relative; display:grid; row-gap:var(--space-10); inline-size:100%;}
 .ab-hero-copy{max-inline-size:min(100%, 46rem);}
 
 .ab-name{
@@ -90,7 +96,8 @@
 .ab-ctas{display:flex; flex-wrap:wrap; gap:var(--space-3); margin-block-start:var(--space-8);}
 
 .ab-facts{
-  display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-area:facts;
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:var(--space-5);
   column-gap:var(--space-7);
   padding-block-start:var(--space-6);
   border-block-start:1px solid var(--line-strong);
@@ -138,30 +145,43 @@
   column-gap:var(--ab-gap); align-items:start;
 }
 .ab-story-photo{position:sticky; inset-block-start:var(--ab-sticky); margin:0;}
-/* The photo sits in a dark mount, like a framed print: an outer card with a
-   hairline that warms to red at the top, an inner photo with concentric
-   corners (outer radius = inner radius + padding), and red light pooling
-   underneath. */
+/* From Uiverse.io by dylanharriscameron - https://uiverse.io/dylanharriscameron/stupid-mole-90
+   MIT License, Copyright (c) dylanharriscameron (Dylan)
+
+   Adapted from that card: a blurred red blob travels round the inside of
+   the frame, behind the photo, so it only shows through the thin ring
+   between photo and frame edge, lighting the border as it passes. The
+   photo is the card's inner panel. Original's light neumorphic shadows are
+   swapped for the site's dark shadow; sizes are relative so it fits any
+   column width. */
 .ab-story-frame{
-  position:relative; isolation:isolate;
-  padding:var(--space-3);
-  border-radius:calc(var(--radius-l) + var(--space-3));
-  background:
-    linear-gradient(var(--surface-2), var(--surface-1)) padding-box,
-    linear-gradient(160deg, var(--line-accent), var(--line) 38%, var(--line) 70%, rgba(244,103,125,0.18)) border-box;
-  border:1px solid transparent;
+  position:relative; isolation:isolate; overflow:hidden;
+  padding:5px;
+  border-radius:calc(var(--radius-l) + 5px);
+  background:var(--surface-2);
   box-shadow:var(--shadow-4);
 }
-.ab-story-frame::after{
-  content:""; position:absolute; z-index:-1; pointer-events:none;
-  inset:auto 12% calc(var(--space-9) * -1);
-  block-size:42%;
-  background:radial-gradient(closest-side, rgba(193,18,47,0.38), transparent);
-  filter:blur(28px);
+.ab-blob{
+  position:absolute; z-index:1;
+  inset-block-start:50%; inset-inline-start:50%;
+  inline-size:60%; aspect-ratio:1/1;
+  border-radius:50%;
+  background-color:var(--accent-fill);
+  filter:blur(24px);
+  animation:abBlobBounce 5s infinite ease;
+}
+@keyframes abBlobBounce{
+  0%  {transform:translate(-100%, -100%) translate3d(0, 0, 0);}
+  25% {transform:translate(-100%, -100%) translate3d(100%, 0, 0);}
+  50% {transform:translate(-100%, -100%) translate3d(100%, 100%, 0);}
+  75% {transform:translate(-100%, -100%) translate3d(0, 100%, 0);}
+  100%{transform:translate(-100%, -100%) translate3d(0, 0, 0);}
 }
 .ab-story-frame img{
+  position:relative; z-index:2;
   display:block; inline-size:100%; aspect-ratio:4/5; object-fit:cover; object-position:50% 20%;
   border-radius:var(--radius-l);
+  outline:1px solid var(--line-strong);
 }
 
 .ab-story-text h2{margin-block-end:var(--space-8);}
@@ -403,9 +423,8 @@
    Responsive (same breakpoints as style.css)
    ========================================================================= */
 @media (max-width:1080px){
-  .ab-portrait{inline-size:58vw;}
-  .ab-hero-copy{max-inline-size:56%;}
-  .ab-facts{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--space-5); max-inline-size:62%;}
+  .ab-portrait img{block-size:min(54svh, 500px);}
+  .ab-facts{grid-template-columns:repeat(2,minmax(0,1fr));}
   .ab-split,.ab-work-head{grid-template-columns:minmax(0,1fr); row-gap:var(--space-7);}
   .ab-split-head{position:static;}
   .ab-areas{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -414,20 +433,21 @@
   .ab-connect-portrait{inline-size:50%;}
 }
 @media (max-width:900px){
+  /* Photo on top, edge to edge; the name rides up onto its faded bottom. */
+  .ab-hero{display:block; min-block-size:0; padding-block:var(--nav-h) var(--space-9);}
+  .ab-hero-inner{grid-template-columns:minmax(0,1fr); grid-template-areas:"photo" "copy" "facts"; row-gap:var(--space-8);}
+  .ab-portrait{justify-self:center; inline-size:min(86%, 420px);}
+  .ab-portrait img{
+    block-size:auto; inline-size:100%;
+    -webkit-mask-image:linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 8%, #000 62%, transparent 100%);
+            mask-image:linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 8%, #000 62%, transparent 100%);
+  }
+  /* The name rides up onto the photo's faded bottom. */
+  .ab-hero-copy{margin-block-start:calc(var(--ab-name) * -1.05); max-inline-size:none;}
   .ab-story-grid{grid-template-columns:minmax(0,1fr); row-gap:var(--space-10);}
   .ab-story-photo{position:static; max-inline-size:480px;}
 }
 @media (max-width:760px){
-  /* Photo on top, edge to edge; the name rides up onto its faded bottom. */
-  .ab-hero{display:block; min-block-size:0; padding-block:var(--nav-h) var(--space-9);}
-  .ab-portrait{position:relative; inset:auto; inline-size:100%; aspect-ratio:4/5; max-block-size:76svh; margin-inline:auto;}
-  .ab-portrait img{
-    -webkit-mask-image:linear-gradient(to bottom, transparent 0%, #000 12%, #000 58%, transparent 100%);
-            mask-image:linear-gradient(to bottom, transparent 0%, #000 12%, #000 58%, transparent 100%);
-  }
-  .ab-hero-inner{margin-block-start:calc(var(--ab-name) * -1.05); row-gap:var(--space-8);}
-  .ab-hero-copy{max-inline-size:none;}
-  .ab-facts{max-inline-size:none;}
   .ab-band{padding-block:var(--space-5);}
   .ab-band-word{font-size:var(--step-3);}
   .ab-band-sep{margin-inline:var(--space-7);}
@@ -468,6 +488,7 @@
 }
 @media (prefers-reduced-motion: reduce){
   .ab-band-track{animation:none;}
+  .ab-blob{animation:none; transform:translate(-100%, -100%);}
   .ab-timeline::after{transition:none;}
 }
 

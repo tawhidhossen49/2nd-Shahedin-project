@@ -67,6 +67,7 @@ async function settings() {
       switch (kind) {
         case "t": return A.esc(d[key]);
         case "href": return A.esc(A.safeHref(d[key]) || "/");
+        case "abs": return A.esc(A.absUrl(d[key]));
         case "list": return A.LISTS[key](d);
         case "sig": return A.listSig(key, d);
         case "social": return A.esc(s.social[key] || "");

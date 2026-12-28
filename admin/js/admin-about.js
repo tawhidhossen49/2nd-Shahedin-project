@@ -106,6 +106,20 @@
       .filter((o) => Object.values(o).some(Boolean));
   }
 
+  // A photo: the current one, a file picker, and the fields that describe it.
+  function photoBlock(key, label, hint, extra) {
+    return `<div class="ab-photo">
+      <img class="ab-photo-preview" data-preview="${key}" src="${esc(saved[key])}" alt="">
+      <div class="ab-photo-fields">
+        <div class="form-field">
+          <label for="ab_file_${key}">${label} <span class="hint">${esc(hint)}</span></label>
+          <input type="file" id="ab_file_${key}" data-photo="${key}" accept="image/*">
+        </div>
+        ${extra}
+      </div>
+    </div>`;
+  }
+
   const saveBtn = `<button type="submit" class="btn btn-primary btn-sm">Save</button>`;
   function panel(title, desc, body) {
     return `<section class="panel">
@@ -127,16 +141,8 @@
           ${field("role", "Role (one line under the name)", { placeholder: "কনটেন্ট ক্রিয়েটর, ভূরাজনীতি বিশ্লেষক ও শিক্ষক" })}
           ${field("intro", "Short introduction", { textarea: true, full: true, rows: 3, hint: "two or three sentences" })}
         </div>
-        <div class="ab-photo">
-          <img class="ab-photo-preview" id="ab_photo_preview" src="${esc(saved.image_url)}" alt="">
-          <div class="ab-photo-fields">
-            <div class="form-field">
-              <label for="ab_photo">Photo <span class="hint">upright photo works best (4:5). Leave empty to keep the current one.</span></label>
-              <input type="file" id="ab_photo" accept="image/*">
-            </div>
-            ${field("image_alt", "Photo description", { hint: "read aloud to blind visitors and used by Google Images", placeholder: "শাহেদীনের প্রতিকৃতি" })}
-          </div>
-        </div>
+        ${photoBlock("image_url", "Main photo", "a tall photo on a dark background looks best; its edges fade into the page. Leave empty to keep the current one.",
+          field("image_alt", "Photo description", { hint: "read aloud to blind visitors and used by Google Images", placeholder: "শাহেদীনের প্রতিকৃতি" }))}
         ${listBlock("facts", "Quick facts", "shown under the introduction, best with 4")}
         <div class="form-grid">
           ${field("cta1_label", "Button 1 text", { placeholder: "কোর্সগুলো দেখুন" })}
@@ -147,8 +153,11 @@
 
       ${panel("Numbers", "The strip of big numbers under the top section.", listBlock("numbers", "Numbers", "best with 4. Remove them all to hide the strip"))}
 
-      ${panel("Story", "The life story, in Shahedin's own words.", `
+      ${panel("Story", "The life story, in Shahedin's own words, beside a second photo.", `
         ${field("story_title", "Heading", { full: true })}
+        ${photoBlock("story_image_url", "Story photo", "upright (4:5). Leave empty to keep the current one.",
+          field("story_image_alt", "Photo description", { placeholder: "ক্যামেরার সামনে কথা বলছেন শাহেদীন" }) +
+          field("story_image_caption", "Caption under the photo", { hint: "optional" }))}
         ${listBlock("story", "Paragraphs")}
         ${field("quote", "Highlighted quote", { textarea: true, full: true, rows: 2, hint: "shown large after the second paragraph. No quotation marks needed, the page adds them. Leave empty for none" })}`)}
 
@@ -156,7 +165,10 @@
         ${field("journey_title", "Heading", { full: true })}
         ${listBlock("journey", "Years")}`)}
 
-      ${panel("What he works on", "", `
+      ${panel("Latest videos", "His 3 newest YouTube videos appear here by themselves.", `
+        ${field("videos_title", "Heading", { full: true })}`)}
+
+      ${panel("What he works on", "These topics also scroll across the band under the top section.", `
         <div class="form-grid">
           ${field("work_title", "Heading")}
           ${field("work_intro", "Line beside the heading", { textarea: true, rows: 2 })}
@@ -233,13 +245,16 @@
   content.querySelectorAll("[data-count]").forEach(updateCount);
 
   // New photo chosen: show it straight away; it uploads on Save.
-  let previewUrl = null;
-  const photo = content.querySelector("#ab_photo");
-  photo.addEventListener("change", () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    const f = photo.files[0];
-    previewUrl = f ? URL.createObjectURL(f) : null;
-    content.querySelector("#ab_photo_preview").src = previewUrl || saved.image_url;
+  const photos = Array.from(content.querySelectorAll("[data-photo]"));
+  const previewUrls = {};
+  photos.forEach((input) => {
+    const key = input.dataset.photo;
+    input.addEventListener("change", () => {
+      if (previewUrls[key]) URL.revokeObjectURL(previewUrls[key]);
+      const f = input.files[0];
+      previewUrls[key] = f ? URL.createObjectURL(f) : null;
+      content.querySelector(`[data-preview="${key}"]`).src = previewUrls[key] || saved[key];
+    });
   });
 
   let dirty = false;
@@ -282,18 +297,20 @@
       if (LISTS[k]) value[k] = collect(k);
     });
     content.querySelectorAll("[data-k]").forEach((el) => { value[el.dataset.k] = el.value.trim(); });
-    value.image_url = saved.image_url;
+    photos.forEach((input) => { value[input.dataset.photo] = saved[input.dataset.photo]; });
     if (!validate(value)) { Admin.toast("Please fix the highlighted fields.", true); return; }
 
     const buttons = Array.from(form.querySelectorAll('button[type="submit"]'));
     saving = true;
     buttons.forEach((b) => { b.disabled = true; b.textContent = "Saving…"; });
     try {
-      if (photo.files[0]) value.image_url = await Admin.uploadImage(photo.files[0], "home");
+      for (const input of photos) {
+        if (input.files[0]) value[input.dataset.photo] = await Admin.uploadImage(input.files[0], "home");
+      }
       const { error: err } = await c.from("home_content").upsert({ key: "about_page", value });
       if (err) throw err;
       saved = About.merge(DEFAULTS, value);
-      photo.value = "";
+      photos.forEach((input) => { input.value = ""; });
       dirty = false;
       Admin.toast("Saved. The About page shows it now.");
     } catch (err) {

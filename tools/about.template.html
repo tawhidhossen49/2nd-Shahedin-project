@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://www.shahedin.com/about">
 <meta property="og:title" content="{{t:seo_title}}">
 <meta property="og:description" content="{{t:seo_description}}">
-<meta property="og:image" content="{{t:image_url}}">
+<meta property="og:image" content="{{abs:image_url}}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b0908'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='%23c1122f'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#0b0908">
@@ -41,24 +41,38 @@
   <main id="main" class="about-page" data-about-page>
 
   <section class="ab-hero" aria-labelledby="ab-name">
-    <div class="container ab-hero-grid">
-      <div class="ab-hero-head">
+    <div class="ab-hero-stage" aria-hidden="true">
+      <svg class="ab-globe" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
+        <circle cx="300" cy="300" r="280"/>
+        <ellipse cx="300" cy="300" rx="242" ry="280"/><ellipse cx="300" cy="300" rx="198" ry="280"/>
+        <ellipse cx="300" cy="300" rx="140" ry="280"/><ellipse cx="300" cy="300" rx="72" ry="280"/>
+        <path d="M300 20v560M20 300h560M58 160h484M58 440h484M128 76h344M128 524h344"/>
+        <g transform="rotate(-18 300 300)">
+          <ellipse class="ab-orbit" cx="300" cy="300" rx="330" ry="96"/>
+          <circle class="ab-sat" r="5"><animateMotion dur="26s" repeatCount="indefinite" path="M-30 300a330 96 0 1 0 660 0a330 96 0 1 0-660 0"/></circle>
+        </g>
+      </svg>
+    </div>
+    <figure class="ab-portrait ab-in" style="--i:2">
+      <img src="{{t:image_url}}" alt="{{t:image_alt}}" data-ab-img="image_url" data-ab-alt="image_alt" width="800" height="1024" fetchpriority="high" decoding="async">
+    </figure>
+    <div class="container ab-hero-inner">
+      <div class="ab-hero-copy">
         <h1 id="ab-name" class="ab-name ab-in" data-ab-text="name">{{t:name}}</h1>
         <p class="ab-role ab-in" style="--i:1" data-ab-text="role">{{t:role}}</p>
-      </div>
-      <figure class="ab-portrait ab-in" style="--i:2">
-        <img src="{{t:image_url}}" alt="{{t:image_alt}}" data-ab-img="image_url" data-ab-alt="image_alt" width="800" height="1000" fetchpriority="high" decoding="async">
-      </figure>
-      <div class="ab-hero-body">
         <p class="ab-intro ab-in" style="--i:2" data-ab-text="intro">{{t:intro}}</p>
-        <dl class="ab-facts ab-in" style="--i:3" data-ab-list="facts" data-ab-sig="{{sig:facts}}">{{list:facts}}</dl>
-        <div class="ab-ctas ab-in" style="--i:4">
+        <div class="ab-ctas ab-in" style="--i:3">
           <a href="{{href:cta1_href}}" class="btn btn-primary btn-lg" data-ab-text="cta1_label" data-ab-href="cta1_href">{{t:cta1_label}}</a>
           <a href="{{href:cta2_href}}" class="btn btn-ghost btn-lg" data-ab-text="cta2_label" data-ab-href="cta2_href">{{t:cta2_label}}</a>
         </div>
       </div>
+      <dl class="ab-facts ab-in" style="--i:4" data-ab-list="facts" data-ab-sig="{{sig:facts}}">{{list:facts}}</dl>
     </div>
   </section>
+
+  <div class="ab-band" data-ab-section="marquee" aria-hidden="true">
+    <div class="ab-band-track" data-ab-list="marquee" data-ab-sig="{{sig:marquee}}">{{list:marquee}}</div>
+  </div>
 
   <section class="ab-numbers" data-ab-section="numbers" aria-label="এক নজরে">
     <div class="container">
@@ -66,23 +80,39 @@
     </div>
   </section>
 
-  <section class="section-pad" data-ab-section="story" aria-labelledby="ab-story-title">
-    <div class="container ab-split">
-      <div class="ab-split-head reveal">
-        <h2 id="ab-story-title" data-ab-text="story_title">{{t:story_title}}</h2>
+  <section class="section-pad ab-story" data-ab-section="story" aria-labelledby="ab-story-title">
+    <div class="container ab-story-grid">
+      <figure class="ab-story-photo reveal">
+        <div class="ab-story-frame"><img src="{{t:story_image_url}}" alt="{{t:story_image_alt}}" data-ab-img="story_image_url" data-ab-alt="story_image_alt" width="800" height="1000" loading="lazy" decoding="async"></div>
+        <figcaption data-ab-text="story_image_caption">{{t:story_image_caption}}</figcaption>
+      </figure>
+      <div class="ab-story-text">
+        <h2 id="ab-story-title" class="reveal" data-ab-text="story_title">{{t:story_title}}</h2>
+        <div class="ab-prose reveal reveal-delay-1" data-ab-list="story" data-ab-sig="{{sig:story}}">{{list:story}}</div>
       </div>
-      <div class="ab-prose reveal reveal-delay-1" data-ab-list="story" data-ab-sig="{{sig:story}}">{{list:story}}</div>
     </div>
   </section>
 
   <section class="section-pad surface-raised ab-journey" data-ab-section="journey" aria-labelledby="ab-journey-title">
     <div class="container">
-      <h2 id="ab-journey-title" class="reveal" data-ab-text="journey_title">{{t:journey_title}}</h2>
-      <ol class="ab-steps reveal" data-ab-list="journey" data-ab-sig="{{sig:journey}}">{{list:journey}}</ol>
+      <h2 id="ab-journey-title" class="ab-center-title reveal" data-ab-text="journey_title">{{t:journey_title}}</h2>
+      <ol class="ab-timeline" data-ab-list="journey" data-ab-sig="{{sig:journey}}">{{list:journey}}</ol>
     </div>
   </section>
 
-  <section class="section-pad" data-ab-section="work" aria-labelledby="ab-work-title">
+  <section class="section-pad ab-videos" aria-labelledby="ab-videos-title">
+    <div class="container">
+      <div class="ab-videos-head reveal">
+        <h2 id="ab-videos-title" data-ab-text="videos_title">{{t:videos_title}}</h2>
+        <a href="{{social:youtube}}" target="_blank" rel="noopener" class="text-link" data-link="social.youtube" data-hide-if-empty>সব ভিডিও দেখুন</a>
+      </div>
+      <div class="grid grid-3 reveal-stagger" data-mount="featured-videos">
+        <p class="small-note" data-yt-loading>সর্বশেষ ভিডিও লোড হচ্ছে…</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-pad surface-raised" data-ab-section="work" aria-labelledby="ab-work-title">
     <div class="container">
       <div class="ab-work-head reveal">
         <h2 id="ab-work-title" data-ab-text="work_title">{{t:work_title}}</h2>
@@ -92,7 +122,16 @@
     </div>
   </section>
 
-  <section class="section-pad surface-inset" data-ab-section="mission">
+  <section class="ab-mission" data-ab-section="mission">
+    <div class="ab-mission-stage" aria-hidden="true">
+      <svg class="ab-globe" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
+        <circle cx="300" cy="300" r="280"/>
+        <ellipse cx="300" cy="300" rx="242" ry="280"/><ellipse cx="300" cy="300" rx="198" ry="280"/>
+        <ellipse cx="300" cy="300" rx="140" ry="280"/><ellipse cx="300" cy="300" rx="72" ry="280"/>
+        <path d="M300 20v560M20 300h560M58 160h484M58 440h484M128 76h344M128 524h344"/>
+        <ellipse class="ab-orbit" cx="300" cy="300" rx="330" ry="96" transform="rotate(-18 300 300)"/>
+      </svg>
+    </div>
     <div class="container">
       <figure class="ab-mission-fig reveal">
         <blockquote><p data-ab-text="mission">{{t:mission}}</p></blockquote>
@@ -110,17 +149,19 @@
     </div>
   </section>
 
-  <section class="section-pad-sm" aria-labelledby="ab-connect-title">
+  <section class="section-pad-sm ab-connect" aria-labelledby="ab-connect-title">
     <div class="container">
       <div class="ab-connect-box reveal">
-        <h2 id="ab-connect-title" data-ab-text="connect_title">{{t:connect_title}}</h2>
-        <p data-ab-text="connect_text">{{t:connect_text}}</p>
-        <div class="ab-connect-links">
-          <a href="{{social:youtube}}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-link="social.youtube" data-hide-if-empty>ইউটিউবে দেখুন</a>
-          <a href="{{social:facebook}}" target="_blank" rel="noopener" class="btn btn-ghost btn-lg" data-link="social.facebook" data-hide-if-empty>ফেসবুক পেজ</a>
-          <a href="/courses" class="btn btn-ghost btn-lg">কোর্সগুলো দেখুন</a>
+        <div class="ab-connect-copy">
+          <h2 id="ab-connect-title" data-ab-text="connect_title">{{t:connect_title}}</h2>
+          <p data-ab-text="connect_text">{{t:connect_text}}</p>
+          <div class="ab-connect-links">
+            <a href="{{social:youtube}}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-link="social.youtube" data-hide-if-empty><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1z"/></svg>ইউটিউবে দেখুন</a>
+            <a href="{{social:facebook}}" target="_blank" rel="noopener" class="btn btn-ghost btn-lg" data-link="social.facebook" data-hide-if-empty><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.6c0-.9.6-1.1 1-1.1h2.6V1.6L14 1.5c-4 0-4.9 3-4.9 4.9v2.1H6.8v4h2.3V22.5H14V12.5h3.3l.4-4z"/></svg>ফেসবুক পেজ</a>
+          </div>
+          <p class="ab-mail">ব্যবসা ও সহযোগিতার জন্য: <a href="mailto:{{contact:email}}" data-link="contact.email" data-setting="contact.email">{{contact:email}}</a></p>
         </div>
-        <p class="ab-mail">ব্যবসা ও সহযোগিতার জন্য: <a href="mailto:{{contact:email}}" data-link="contact.email" data-setting="contact.email">{{contact:email}}</a></p>
+        <img class="ab-connect-portrait" src="{{t:image_url}}" alt="" data-ab-img="image_url" width="800" height="1024" loading="lazy" decoding="async">
       </div>
     </div>
   </section>
@@ -139,6 +180,7 @@
   <script src="/js/main.js"></script>
   <script src="/js/motion.js"></script>
   <script src="/js/support-widget.js"></script>
+  <script src="/js/youtube-videos.js"></script>
   <script src="/js/about-defaults.js"></script>
   <script src="/js/about-page.js"></script>
 </body>

@@ -57,6 +57,13 @@
     return out;
   }
 
+  // Search engines need full addresses; a photo stored as /assets/... gets the site in front.
+  function absUrl(v) {
+    const s = String(v || "").trim();
+    if (/^https?:\/\//i.test(s)) return s;
+    return /^\/(?!\/)/.test(s) ? "https://www.shahedin.com" + s : "";
+  }
+
   /* Only addresses that cannot run script: /path, #anchor, http(s), mailto, tel. */
   function safeHref(v) {
     const s = String(v || "").trim();
@@ -71,6 +78,7 @@
       .filter(Boolean);
   }
 
+  const BN = (s) => String(s).replace(/[0-9]/g, (n) => "০১২৩৪৫৬৭৮৯"[n]);
   const clean = (list, keys) => (list || []).filter((x) => x && keys.some((k) => String(x[k] || "").trim()));
 
   /* ---------- list renderers: data -> inner HTML ---------- */
@@ -82,7 +90,15 @@
 
     numbers: (d) =>
       clean(d.numbers, ["value", "label"])
-        .map((n) => `<li class="ab-stat"><span class="ab-stat-value">${esc(n.value)}</span><span class="ab-stat-label">${esc(n.label)}</span></li>`)
+        .map((n) => {
+          const v = String(n.value || "").trim();
+          // "950K+" -> 950 counts up, "K+" stays; "3–4M" has a second number, so it stays as typed.
+          const m = v.match(/^(\d+(?:\.\d+)?)(\D*)$/);
+          const value = m
+            ? `<span class="ab-stat-num" data-count="${esc(m[1])}">${esc(m[1])}</span><span class="ab-stat-unit">${esc(m[2])}</span>`
+            : `<span class="ab-stat-num">${esc(v)}</span>`;
+          return `<li class="ab-stat"><span class="ab-stat-value">${value}</span><span class="ab-stat-label">${esc(n.label)}</span></li>`;
+        })
         .join(""),
 
     // The pull quote sits after the second paragraph (or last, if there are fewer).
@@ -98,7 +114,7 @@
     journey: (d) =>
       clean(d.journey, ["year", "title", "text"])
         .map(
-          (s) => `<li class="ab-step"><span class="ab-step-year">${esc(s.year)}</span><div class="ab-step-body">${
+          (s) => `<li class="ab-step"><span class="ab-step-dot" aria-hidden="true"></span><span class="ab-step-year">${esc(s.year)}</span><div class="ab-step-body">${
             s.title ? `<h3>${esc(s.title)}</h3>` : ""
           }${s.text ? `<p>${esc(s.text)}</p>` : ""}</div></li>`
         )
@@ -106,8 +122,27 @@
 
     work: (d) =>
       clean(d.work, ["title", "text"])
-        .map((w) => `<li class="ab-area">${w.title ? `<h3>${esc(w.title)}</h3>` : ""}${w.text ? `<p>${esc(w.text)}</p>` : ""}</li>`)
+        .map(
+          (w, i) => `<li class="ab-area"><span class="ab-area-num" aria-hidden="true">${BN(String(i + 1).padStart(2, "0"))}</span>${
+            w.title ? `<h3>${esc(w.title)}</h3>` : ""
+          }${w.text ? `<p>${esc(w.text)}</p>` : ""}</li>`
+        )
         .join(""),
+
+    /* The moving band of topics under the hero. The words are drawn twice so
+       the loop is seamless; the copy is hidden from screen readers. */
+    marquee: (d) => {
+      const words = clean(d.work, ["title"]).map((w) => String(w.title).trim());
+      if (!words.length) return "";
+      // At least 8 words per run, so even one topic fills a wide screen.
+      let seq = words;
+      while (seq.length < 8) seq = seq.concat(words);
+      const run = (hidden) =>
+        `<span class="ab-band-run"${hidden ? ' aria-hidden="true"' : ""}>${seq
+          .map((w, i) => `<span class="ab-band-word${i % 2 ? " is-outline" : ""}">${esc(w)}</span><span class="ab-band-sep" aria-hidden="true"></span>`)
+          .join("")}</span>`;
+      return run(false) + run(true);
+    },
 
     faq: (d) =>
       clean(d.faq, ["q", "a"])
@@ -121,6 +156,7 @@
 
   // The story list also carries the pull quote, so both feed its fingerprint.
   function listSig(key, d) {
+    if (key === "marquee") return sig(["m", d.work]);
     return sig(key === "story" ? [d.story, d.quote] : d[key]);
   }
 
@@ -129,7 +165,7 @@
   }
 
   // Which field decides whether a whole section shows at all: a list, or a text.
-  const SECTION_FIELD = { numbers: "numbers", story: "story", journey: "journey", work: "work", faq: "faq", mission: "mission" };
+  const SECTION_FIELD = { numbers: "numbers", story: "story", journey: "journey", work: "work", marquee: "work", faq: "faq", mission: "mission" };
   function sectionEmpty(name, d) {
     const k = SECTION_FIELD[name];
     if (!k) return false;
@@ -155,7 +191,7 @@
       url: PAGE_URL,
       description: d.seo_description || undefined,
       jobTitle: d.job_title || undefined,
-      image: /^https?:\/\//.test(d.image_url) ? d.image_url : undefined,
+      image: absUrl(d.image_url) || undefined,
       alternateName: names.length ? names : undefined,
       birthPlace: d.birth_place ? { "@type": "Place", name: d.birth_place } : undefined,
       alumniOf: d.education ? { "@type": "CollegeOrUniversity", name: d.education } : undefined,
@@ -188,7 +224,7 @@
     return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }, null, 1).replace(/</g, "\\u003c");
   }
 
-  const api = { esc, sig, merge, safeHref, LISTS, sectionEmpty, listSig, jsonLd, PAGE_URL };
+  const api = { esc, sig, merge, safeHref, absUrl, LISTS, sectionEmpty, listSig, jsonLd, PAGE_URL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (!root || !root.document) return;
   root.ShahedinAbout = api;
@@ -221,6 +257,7 @@
     doc.querySelectorAll("[data-ab-img]").forEach((el) => {
       const v = String(d[el.getAttribute("data-ab-img")] || "").trim();
       if (v && el.getAttribute("src") !== v) el.setAttribute("src", v);
+      if (!el.hasAttribute("data-ab-alt")) return; // a decorative copy keeps alt=""
       const alt = String(d[el.getAttribute("data-ab-alt")] || d.name || "").trim();
       if (el.getAttribute("alt") !== alt) el.setAttribute("alt", alt);
     });
@@ -239,8 +276,9 @@
     setMeta('meta[name="description"]', "content", d.seo_description);
     setMeta('meta[property="og:title"]', "content", d.seo_title);
     setMeta('meta[property="og:description"]', "content", d.seo_description);
-    if (/^https?:\/\//.test(d.image_url)) setMeta('meta[property="og:image"]', "content", d.image_url);
+    setMeta('meta[property="og:image"]', "content", absUrl(d.image_url));
     writeJsonLd();
+    if (!counted) zeroNumbers();
   }
 
   function writeJsonLd() {
@@ -254,6 +292,73 @@
     social = (e.detail && e.detail.social) || null;
     writeJsonLd();
   });
+
+  /* ---------- motion ---------- */
+  const reduce = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const numbersEl = doc.querySelector(".ab-numbers");
+  let counted = reduce || !("IntersectionObserver" in root) || !numbersEl;
+
+  /* Numbers count up the first time they come into view. The real number
+     always stays in the page (search engines and screen readers read it);
+     only a copy drawn on top of it, hidden from them, counts. The copy is set
+     to 0 while the numbers are still below the screen, so nobody sees a drop. */
+  function zeroNumbers() {
+    if (counted || !numbersEl || numbersEl.getBoundingClientRect().top < root.innerHeight) return;
+    numbersEl.querySelectorAll(".ab-stat-num[data-count]").forEach((el) => {
+      if (el.querySelector(".ab-count")) return;
+      el.classList.add("is-counting");
+      el.insertAdjacentHTML("beforeend", '<span class="ab-count" aria-hidden="true">0</span>');
+    });
+  }
+  function countUp() {
+    counted = true;
+    numbersEl.querySelectorAll(".ab-stat-num[data-count]").forEach((el) => {
+      const copy = el.querySelector(".ab-count");
+      if (!copy) return;
+      const raw = el.getAttribute("data-count");
+      const target = Number(raw);
+      const decimals = (raw.split(".")[1] || "").length;
+      const start = performance.now();
+      const dur = 1600;
+      (function frame(now) {
+        const t = Math.min(1, (now - start) / dur);
+        copy.textContent = (target * (1 - Math.pow(1 - t, 4))).toFixed(decimals);
+        if (t < 1) return root.requestAnimationFrame(frame);
+        copy.remove();
+        el.classList.remove("is-counting");
+      })(start);
+    });
+  }
+  if (!counted) {
+    zeroNumbers();
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      countUp();
+    }, { threshold: 0.35 });
+    io.observe(numbersEl);
+  }
+
+  // Journey: the line fills red as you read down, and each year lights up as the line reaches it.
+  const line = doc.querySelector(".ab-timeline");
+  if (line) {
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const r = line.getBoundingClientRect();
+      const mark = root.innerHeight * 0.62;
+      const p = Math.max(0, Math.min(1, (mark - r.top) / Math.max(1, r.height)));
+      line.style.setProperty("--p", p.toFixed(4));
+      line.querySelectorAll(".ab-step").forEach((step) => {
+        step.classList.toggle("is-lit", step.getBoundingClientRect().top < mark);
+      });
+    };
+    const ask = () => { if (!queued) { queued = true; root.requestAnimationFrame(update); } };
+    root.addEventListener("scroll", ask, { passive: true });
+    root.addEventListener("resize", ask);
+    new MutationObserver(ask).observe(line, { childList: true });
+    update();
+  }
 
   // Last visit's saved version first, so a returning visitor sees no change at all.
   try {

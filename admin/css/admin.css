@@ -898,3 +898,10 @@ svg:where(:not([width]):not([height])){ inline-size:1.15em; block-size:1.15em; f
   .ab-item-tools{ flex-direction:row; }
   .ab-item{ flex-direction:column; }
 }
+
+/* Reorder arrows: the first row cannot go up and the last cannot go down,
+   so those two arrows are dimmed instead of looking like they do something. */
+:is(#linkList, #contentBlockList, #learnList, [data-list]) > :first-child :is(.move-up, .learn-up, [data-move="-1"]),
+:is(#linkList, #contentBlockList, #learnList, [data-list]) > :last-child :is(.move-down, .learn-down, [data-move="1"]){
+  opacity:.3; pointer-events:none;
+}

@@ -41,24 +41,13 @@
   <main id="main" class="about-page" data-about-page>
 
   <section class="ab-hero" aria-labelledby="ab-name">
-    <div class="ab-hero-stage" aria-hidden="true">
-      <svg class="ab-globe" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
-        <circle cx="300" cy="300" r="280"/>
-        <ellipse cx="300" cy="300" rx="242" ry="280"/><ellipse cx="300" cy="300" rx="198" ry="280"/>
-        <ellipse cx="300" cy="300" rx="140" ry="280"/><ellipse cx="300" cy="300" rx="72" ry="280"/>
-        <path d="M300 20v560M20 300h560M58 160h484M58 440h484M128 76h344M128 524h344"/>
-        <g transform="rotate(-18 300 300)">
-          <ellipse class="ab-orbit" cx="300" cy="300" rx="330" ry="96"/>
-          <circle class="ab-sat" r="5"><animateMotion dur="26s" repeatCount="indefinite" path="M-30 300a330 96 0 1 0 660 0a330 96 0 1 0-660 0"/></circle>
-        </g>
-      </svg>
-    </div>
+    <div class="ab-hero-stage" aria-hidden="true"></div>
     <figure class="ab-portrait ab-in" style="--i:2">
       <img src="{{t:image_url}}" alt="{{t:image_alt}}" data-ab-img="image_url" data-ab-alt="image_alt" width="800" height="1024" fetchpriority="high" decoding="async">
     </figure>
     <div class="container ab-hero-inner">
       <div class="ab-hero-copy">
-        <h1 id="ab-name" class="ab-name ab-in" data-ab-text="name">{{t:name}}</h1>
+        <h1 id="ab-name" class="ab-name ab-in"><span class="ab-name-text" data-ab-text="name">{{t:name}}</span></h1>
         <p class="ab-role ab-in" style="--i:1" data-ab-text="role">{{t:role}}</p>
         <p class="ab-intro ab-in" style="--i:2" data-ab-text="intro">{{t:intro}}</p>
         <div class="ab-ctas ab-in" style="--i:3">
@@ -123,15 +112,6 @@
   </section>
 
   <section class="ab-mission" data-ab-section="mission">
-    <div class="ab-mission-stage" aria-hidden="true">
-      <svg class="ab-globe" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
-        <circle cx="300" cy="300" r="280"/>
-        <ellipse cx="300" cy="300" rx="242" ry="280"/><ellipse cx="300" cy="300" rx="198" ry="280"/>
-        <ellipse cx="300" cy="300" rx="140" ry="280"/><ellipse cx="300" cy="300" rx="72" ry="280"/>
-        <path d="M300 20v560M20 300h560M58 160h484M58 440h484M128 76h344M128 524h344"/>
-        <ellipse class="ab-orbit" cx="300" cy="300" rx="330" ry="96" transform="rotate(-18 300 300)"/>
-      </svg>
-    </div>
     <div class="container">
       <figure class="ab-mission-fig reveal">
         <blockquote><p data-ab-text="mission">{{t:mission}}</p></blockquote>

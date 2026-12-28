@@ -3,9 +3,7 @@
    -------------------------------------------------------------------------
    A cinematic biography in the site's "warm ink" system.
 
-   Motif: the globe. He explains the world, so a fine wireframe globe sits
-   behind the portrait (with one red satellite on its orbit) and returns,
-   white on red, behind the mission. Nothing else is decorative.
+   Nothing is decorative: the portrait and his name carry the page.
 
    Rhythm, top to bottom: a full-height portrait hero -> a moving band of
    his topics -> oversized numbers -> the story beside a second photo -> a
@@ -22,7 +20,6 @@
   --ab-gap: clamp(var(--space-9), 6vw, var(--space-12));
   --ab-sticky: calc(var(--nav-h) + var(--space-8));
   --ab-red-deep: #8f0c22;          /* the mission gradient's dark end */
-  --ab-wire: rgba(246,242,236,0.07);
   --ab-outline: rgba(246,242,236,0.30);
   --ab-num-stroke: rgba(244,103,125,0.62);  /* --accent-ink, softened */
 }
@@ -30,14 +27,6 @@
    [hidden]; an emptied field must still disappear. */
 .about-page [hidden]{display:none !important;}
 .about-page h2{font-size:var(--ab-h2); line-height:var(--lh-display); text-wrap:balance;}
-
-/* The globe drawing, used twice. */
-.ab-globe{display:block; inline-size:100%; block-size:auto; overflow:visible;}
-.ab-globe circle:not(.ab-sat),
-.ab-globe ellipse,
-.ab-globe path{fill:none; stroke:var(--ab-wire); stroke-width:1; vector-effect:non-scaling-stroke;}
-.ab-globe .ab-orbit{stroke:var(--line-accent); stroke-dasharray:2 7;}
-.ab-sat{fill:var(--accent-ink); filter:drop-shadow(0 0 6px var(--accent-ink));}
 
 /* =========================================================================
    Hero
@@ -53,12 +42,6 @@
   background:
     radial-gradient(34rem 30rem at 74% 30%, rgba(255,179,122,0.09), transparent 70%),
     radial-gradient(46rem 36rem at 80% 70%, var(--accent-dim), transparent 72%);
-}
-.ab-hero-stage .ab-globe{
-  position:absolute; inset-block-start:50%; inset-inline-end:6%;
-  inline-size:min(64vw, 900px);
-  transform:translateY(-50%);
-  animation:abFadeIn 1.6s var(--ease-out) .3s backwards;
 }
 
 /* The portrait has no frame: its edges dissolve into the page. */
@@ -87,13 +70,10 @@
   margin-inline-start:-0.05em;            /* optical: big serif sits right of the edge */
   text-shadow:0 6px 48px rgba(7,5,4,0.55);
 }
-/* The red dot from the logo ends the name. */
-.ab-name::after{
-  content:""; display:inline-block;
-  inline-size:0.13em; block-size:0.13em; margin-inline-start:0.08em;
-  border-radius:50%; background:var(--accent-fill);
-  box-shadow:0 0 0.25em var(--accent-glow);
-}
+/* The red dot from the logo ends the name. It is a real full stop, so it
+   sits on the baseline and can never wrap away from the name (a long name,
+   or a page run through Google Translate). */
+.ab-name-text::after{content:"."; font-family:Georgia, "Noto Serif", "Times New Roman", serif; font-weight:700; color:var(--accent-fill); text-shadow:0 0 0.3em var(--accent-glow);}
 .ab-role{
   margin-block-start:var(--space-5);
   font-family:var(--font-display);
@@ -124,7 +104,6 @@
 .ab-in{animation:heroIn var(--dur-5) var(--ease-out) backwards; animation-delay:calc(80ms + var(--i, 0) * 110ms);}
 .ab-portrait.ab-in{animation-name:abPortraitIn; animation-duration:1.4s;}
 @keyframes abPortraitIn{from{opacity:0; transform:scale(1.04);}to{opacity:1; transform:none;}}
-@keyframes abFadeIn{from{opacity:0;}to{opacity:1;}}
 
 /* =========================================================================
    Topic band
@@ -325,15 +304,6 @@
     radial-gradient(60rem 34rem at 50% 0%, rgba(255,255,255,0.14), transparent 70%),
     linear-gradient(180deg, var(--accent-fill), var(--ab-red-deep));
 }
-.ab-mission-stage{
-  position:absolute; inset-block-start:50%; inset-inline-start:50%; z-index:-1;
-  inline-size:min(96vw, 980px); transform:translate(-50%,-50%);
-  pointer-events:none;
-}
-.ab-mission-stage .ab-globe circle,
-.ab-mission-stage .ab-globe ellipse,
-.ab-mission-stage .ab-globe path{stroke:rgba(255,255,255,0.13);}
-.ab-mission-stage .ab-globe .ab-orbit{stroke:rgba(255,255,255,0.28);}
 .ab-mission-fig{text-align:center; margin:0;}
 .ab-mission-fig blockquote::before{
   content:"“"; display:block;
@@ -440,7 +410,6 @@
 @media (max-width:760px){
   /* Photo on top, edge to edge; the name rides up onto its faded bottom. */
   .ab-hero{display:block; min-block-size:0; padding-block:var(--nav-h) var(--space-9);}
-  .ab-hero-stage .ab-globe{inset-block-start:var(--space-10); inset-inline-end:-30%; inline-size:150vw; transform:none;}
   .ab-portrait{position:relative; inset:auto; inline-size:100%; aspect-ratio:4/5; max-block-size:76svh; margin-inline:auto;}
   .ab-portrait img{
     -webkit-mask-image:linear-gradient(to bottom, transparent 0%, #000 12%, #000 58%, transparent 100%);
@@ -480,7 +449,6 @@
 }
 @media (prefers-reduced-motion: reduce){
   .ab-band-track{animation:none;}
-  .ab-sat{display:none;}
   .ab-timeline::after{transition:none;}
 }
 

@@ -285,6 +285,32 @@
   const reduce = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Journey: the line fills red as you read down, and each year lights up as the line reaches it.
   const line = doc.querySelector(".ab-timeline");
+  const track = line && line.closest(".ab-track");
+  const route = track && track.querySelector(".ab-route");
+  // The route: from the top, through every dot, to the bottom; each stretch
+  // between two dots swings out to alternate sides, so the line waves.
+  const drawRoute = () => {
+    if (!route) return;
+    const box = track.getBoundingClientRect();
+    const dots = [...line.querySelectorAll(".ab-step-dot")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+    });
+    if (!dots.length || !box.height) { track.classList.remove("has-route"); return; }
+    const swing = parseFloat(root.getComputedStyle(track).getPropertyValue("--ab-wave")) || 0;
+    const lb = line.getBoundingClientRect();
+    const x = dots[0][0];
+    const pts = [[x, lb.top - box.top], ...dots, [x, lb.bottom - box.top]];
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      const h = y1 - y0;
+      const a = (i % 2 ? 1 : -1) * swing * Math.min(1, h / 240); // short stretches swing less
+      d += ` C${(x0 + a).toFixed(1)} ${(y0 + h / 4).toFixed(1)} ${(x1 + a).toFixed(1)} ${(y1 - h / 4).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    }
+    route.querySelectorAll("path").forEach((p) => p.setAttribute("d", d));
+    track.classList.add("has-route");
+  };
   if (line) {
     let queued = false;
     const update = () => {
@@ -293,6 +319,10 @@
       const mark = root.innerHeight * 0.62;
       const p = Math.max(0, Math.min(1, (mark - r.top) / Math.max(1, r.height)));
       line.style.setProperty("--p", p.toFixed(4));
+      if (route) {
+        const top = r.top - track.getBoundingClientRect().top;
+        route.querySelector(".ab-route-cut").setAttribute("height", Math.max(0, top + p * r.height).toFixed(1));
+      }
       line.querySelectorAll(".ab-step").forEach((step) => {
         step.classList.toggle("is-lit", step.getBoundingClientRect().top < mark);
       });
@@ -300,7 +330,10 @@
     const ask = () => { if (!queued) { queued = true; root.requestAnimationFrame(update); } };
     root.addEventListener("scroll", ask, { passive: true });
     root.addEventListener("resize", ask);
-    new MutationObserver(ask).observe(line, { childList: true });
+    new MutationObserver(() => { drawRoute(); ask(); }).observe(line, { childList: true });
+    // Redraw the wave whenever the layout under it moves (fonts, resize, edits).
+    if (route && root.ResizeObserver) new root.ResizeObserver(() => { drawRoute(); ask(); }).observe(line);
+    drawRoute();
     update();
   }
 

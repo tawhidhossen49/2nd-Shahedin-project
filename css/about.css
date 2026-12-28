@@ -227,6 +227,18 @@ body{overflow-x:clip;}
   background:linear-gradient(180deg, var(--accent-ink), var(--accent-fill));
   transform:scaleY(var(--p)); transform-origin:top;
 }
+/* With the script, the straight line gives way to a gentle wave (an SVG
+   path through every dot, drawn by about-page.js). --ab-wave is its swing. */
+.ab-track{position:relative; --ab-wave:44;}
+.ab-route{position:absolute; inset:0; inline-size:100%; block-size:100%; overflow:visible; pointer-events:none; display:none;}
+.ab-track.has-route .ab-route{display:block;}
+.ab-track.has-route .ab-timeline::before,
+.ab-track.has-route .ab-timeline::after{display:none;}
+.ab-route path{fill:none; stroke-width:2; stroke-linecap:round;}
+.ab-route-base{stroke:var(--line-strong);}
+.ab-route-fill{stroke:url(#ab-route-red);}
+.ab-route-stop1{stop-color:var(--accent-ink);}
+.ab-route-stop2{stop-color:var(--accent-fill);}
 .ab-step{
   position:relative;
   display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -459,6 +471,7 @@ body{overflow-x:clip;}
 
   /* The line moves to the left edge; every year reads the same way. */
   .ab-timeline{row-gap:var(--space-10);}
+  .ab-track{--ab-wave:9;}
   .ab-timeline::before,.ab-timeline::after{inset-inline-start:7px;}
   .ab-step{grid-template-columns:minmax(0,1fr); padding-inline-start:var(--space-9);}
   .ab-step-dot{inset-inline-start:8px;}

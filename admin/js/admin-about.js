@@ -155,7 +155,7 @@
         ${photoBlock("story_image_url", "Story photo", "upright (4:5). Leave empty to keep the current one.",
           field("story_image_alt", "Photo description", { placeholder: "ক্যামেরার সামনে কথা বলছেন শাহেদীন" }))}
         ${listBlock("story", "Paragraphs")}
-        ${field("quote", "Highlighted quote", { textarea: true, full: true, rows: 2, hint: "shown large under the story photo. No quotation marks needed, the page adds them. Leave empty for none" })}`)}
+        ${field("quote", "Highlighted quote", { textarea: true, full: true, rows: 2, hint: "shown large after the second paragraph. No quotation marks needed, the page adds them. Leave empty for none" })}`)}
 
       ${panel("Journey", "One line per year, oldest first. The last one is highlighted in red.", `
         ${field("journey_title", "Heading", { full: true })}

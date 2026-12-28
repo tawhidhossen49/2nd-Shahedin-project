@@ -88,12 +88,14 @@
         .map((f) => `<div class="ab-fact"><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`)
         .join(""),
 
-    story: (d) => paragraphs(d.story).map((p) => `<p>${esc(p)}</p>`).join(""),
-
-    // The highlighted quote, shown under the story photo.
-    pull: (d) => {
+    // The pull quote sits after the second paragraph (or last, if there are fewer).
+    story: (d) => {
+      const ps = paragraphs(d.story);
       const quote = String(d.quote || "").trim();
-      return quote ? `<blockquote class="ab-pull"><p>${esc(quote)}</p></blockquote>` : "";
+      const at = Math.min(2, ps.length);
+      return ps
+        .map((p, i) => (i === at && quote ? pull(quote) : "") + `<p>${esc(p)}</p>`)
+        .join("") + (ps.length <= at && quote ? pull(quote) : "");
     },
 
     journey: (d) =>
@@ -139,9 +141,14 @@
         .join(""),
   };
 
+  // The story list also carries the pull quote, so both feed its fingerprint.
   function listSig(key, d) {
     if (key === "marquee") return sig(["m", d.work]);
-    return sig(key === "pull" ? ["q", d.quote] : d[key]);
+    return sig(key === "story" ? [d.story, d.quote] : d[key]);
+  }
+
+  function pull(quote) {
+    return `<blockquote class="ab-pull"><p>${esc(quote)}</p></blockquote>`;
   }
 
   // Which field decides whether a whole section shows at all: a list, or a text.

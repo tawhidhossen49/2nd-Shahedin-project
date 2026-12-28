@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<!-- about.html is BUILT from this file: node tools/build-about.js
+     Edit this template (or js/about-defaults.js), then rebuild. -->
+<html lang="bn" class="no-js">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{t:seo_title}}</title>
+<meta name="description" content="{{t:seo_description}}">
+<link rel="canonical" href="https://www.shahedin.com/about">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="Shahedin">
+<meta property="og:locale" content="bn_BD">
+<meta property="og:url" content="https://www.shahedin.com/about">
+<meta property="og:title" content="{{t:seo_title}}">
+<meta property="og:description" content="{{t:seo_description}}">
+<meta property="og:image" content="{{t:image_url}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b0908'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='%23c1122f'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b0908">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/about.css">
+<script>document.documentElement.classList.remove('no-js');document.documentElement.classList.add('js');</script>
+<!-- Who this page is about, for search engines and AI tools. js/about-page.js
+     rewrites it from what the admin saves. -->
+<script type="application/ld+json" id="ab-jsonld">{{jsonld}}</script>
+  {{pixel}}
+</head>
+<body>
+
+  <a class="skip-link" href="#main">মূল কনটেন্টে যান</a>
+
+  {{nav}}
+
+  {{mobile}}
+
+  <main id="main" class="about-page" data-about-page>
+
+  <section class="ab-hero" aria-labelledby="ab-name">
+    <div class="container ab-hero-grid">
+      <div class="ab-hero-head">
+        <h1 id="ab-name" class="ab-name ab-in" data-ab-text="name">{{t:name}}</h1>
+        <p class="ab-role ab-in" style="--i:1" data-ab-text="role">{{t:role}}</p>
+      </div>
+      <figure class="ab-portrait ab-in" style="--i:2">
+        <img src="{{t:image_url}}" alt="{{t:image_alt}}" data-ab-img="image_url" data-ab-alt="image_alt" width="800" height="1000" fetchpriority="high" decoding="async">
+      </figure>
+      <div class="ab-hero-body">
+        <p class="ab-intro ab-in" style="--i:2" data-ab-text="intro">{{t:intro}}</p>
+        <dl class="ab-facts ab-in" style="--i:3" data-ab-list="facts" data-ab-sig="{{sig:facts}}">{{list:facts}}</dl>
+        <div class="ab-ctas ab-in" style="--i:4">
+          <a href="{{href:cta1_href}}" class="btn btn-primary btn-lg" data-ab-text="cta1_label" data-ab-href="cta1_href">{{t:cta1_label}}</a>
+          <a href="{{href:cta2_href}}" class="btn btn-ghost btn-lg" data-ab-text="cta2_label" data-ab-href="cta2_href">{{t:cta2_label}}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ab-numbers" data-ab-section="numbers" aria-label="এক নজরে">
+    <div class="container">
+      <ul class="ab-stats reveal" data-ab-list="numbers" data-ab-sig="{{sig:numbers}}">{{list:numbers}}</ul>
+    </div>
+  </section>
+
+  <section class="section-pad" data-ab-section="story" aria-labelledby="ab-story-title">
+    <div class="container ab-split">
+      <div class="ab-split-head reveal">
+        <h2 id="ab-story-title" data-ab-text="story_title">{{t:story_title}}</h2>
+      </div>
+      <div class="ab-prose reveal reveal-delay-1" data-ab-list="story" data-ab-sig="{{sig:story}}">{{list:story}}</div>
+    </div>
+  </section>
+
+  <section class="section-pad surface-raised ab-journey" data-ab-section="journey" aria-labelledby="ab-journey-title">
+    <div class="container">
+      <h2 id="ab-journey-title" class="reveal" data-ab-text="journey_title">{{t:journey_title}}</h2>
+      <ol class="ab-steps reveal" data-ab-list="journey" data-ab-sig="{{sig:journey}}">{{list:journey}}</ol>
+    </div>
+  </section>
+
+  <section class="section-pad" data-ab-section="work" aria-labelledby="ab-work-title">
+    <div class="container">
+      <div class="ab-work-head reveal">
+        <h2 id="ab-work-title" data-ab-text="work_title">{{t:work_title}}</h2>
+        <p data-ab-text="work_intro">{{t:work_intro}}</p>
+      </div>
+      <ul class="ab-areas reveal-stagger" data-ab-list="work" data-ab-sig="{{sig:work}}">{{list:work}}</ul>
+    </div>
+  </section>
+
+  <section class="section-pad surface-inset" data-ab-section="mission">
+    <div class="container">
+      <figure class="ab-mission-fig reveal">
+        <blockquote><p data-ab-text="mission">{{t:mission}}</p></blockquote>
+        <figcaption data-ab-text="mission_by">{{t:mission_by}}</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section-pad" data-ab-section="faq" aria-labelledby="ab-faq-title">
+    <div class="container ab-split">
+      <div class="ab-split-head reveal">
+        <h2 id="ab-faq-title" data-ab-text="faq_title">{{t:faq_title}}</h2>
+      </div>
+      <div class="ab-faq-list reveal reveal-delay-1" data-ab-list="faq" data-ab-sig="{{sig:faq}}">{{list:faq}}</div>
+    </div>
+  </section>
+
+  <section class="section-pad-sm" aria-labelledby="ab-connect-title">
+    <div class="container">
+      <div class="ab-connect-box reveal">
+        <h2 id="ab-connect-title" data-ab-text="connect_title">{{t:connect_title}}</h2>
+        <p data-ab-text="connect_text">{{t:connect_text}}</p>
+        <div class="ab-connect-links">
+          <a href="{{social:youtube}}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-link="social.youtube" data-hide-if-empty>ইউটিউবে দেখুন</a>
+          <a href="{{social:facebook}}" target="_blank" rel="noopener" class="btn btn-ghost btn-lg" data-link="social.facebook" data-hide-if-empty>ফেসবুক পেজ</a>
+          <a href="/courses" class="btn btn-ghost btn-lg">কোর্সগুলো দেখুন</a>
+        </div>
+        <p class="ab-mail">ব্যবসা ও সহযোগিতার জন্য: <a href="mailto:{{contact:email}}" data-link="contact.email" data-setting="contact.email">{{contact:email}}</a></p>
+      </div>
+    </div>
+  </section>
+
+  </main>
+
+  {{footer}}
+
+  <script src="/js/api-client.js"></script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/analytics.js"></script>
+  <script src="/js/home-content.js"></script>
+  <script src="/js/site-settings.js"></script>
+  <script src="/js/meta-pixel.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/motion.js"></script>
+  <script src="/js/support-widget.js"></script>
+  <script src="/js/about-defaults.js"></script>
+  <script src="/js/about-page.js"></script>
+</body>
+</html>

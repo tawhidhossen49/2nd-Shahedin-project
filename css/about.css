@@ -1,0 +1,280 @@
+/* =========================================================================
+   ABOUT PAGE (about.html)
+   -------------------------------------------------------------------------
+   An editorial biography, set in the site's "warm ink" system: hairline
+   rules instead of boxes, the Bengali serif for every heading, one accent.
+
+   The one deliberate break from the scale is the name in the hero
+   (--ab-name). Everything else stays on tokens.css steps, so the boldness
+   is spent once.
+
+   Two column ratios repeat on purpose (4:7 for story and questions), so
+   the page reads as one system rather than eight separate layouts.
+   Loaded after style.css, only on this page.
+   ========================================================================= */
+.about-page{
+  --ab-name: clamp(3.25rem, 1.1rem + 8vw, 8.5rem);
+  --ab-gap: clamp(var(--space-9), 6vw, var(--space-12));
+  --ab-sticky: calc(var(--nav-h) + var(--space-8));
+}
+/* Buttons and grids set their own display, which would beat the UA's
+   [hidden]; an emptied field must still disappear. */
+.about-page [hidden]{display:none !important;}
+
+/* ---------- Hero ---------- */
+.ab-hero{
+  position:relative;
+  padding-block:calc(var(--nav-h) + var(--space-10)) var(--section-md);
+}
+/* The ink bleed behind the portrait: the only colour field on the page. */
+.ab-hero::before{
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(38rem 30rem at 76% 46%, var(--accent-dim), transparent 68%);
+}
+.ab-hero-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);
+  grid-template-areas:"head photo" "body photo";
+  grid-template-rows:auto 1fr;
+  column-gap:var(--ab-gap);
+}
+.ab-hero-head{grid-area:head; align-self:end;}
+.ab-hero-body{grid-area:body; padding-block-start:var(--space-7);}
+
+.ab-name{
+  font-size:var(--ab-name);
+  font-weight:700;
+  line-height:1.08;
+  letter-spacing:-0.01em;
+  /* Optical: big serif type sits visibly right of the column edge. */
+  margin-inline-start:-0.04em;
+}
+.ab-role{
+  margin-block-start:var(--space-4);
+  font-family:var(--font-display);
+  font-size:var(--step-2);
+  line-height:var(--lh-tight);
+  color:var(--text-1);
+  max-inline-size:30ch;
+  text-wrap:balance;
+}
+.ab-intro{
+  font-size:var(--step-1);
+  line-height:1.7;
+  max-inline-size:46ch;
+}
+
+.ab-facts{
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:var(--space-7);
+  margin-block-start:var(--space-8);
+  border-block-start:1px solid var(--line);
+}
+.ab-fact{padding-block:var(--space-4); border-block-end:1px solid var(--line); min-inline-size:0;}
+.ab-fact dt{font-size:var(--step--1); color:var(--text-3); line-height:var(--lh-tight);}
+.ab-fact dd{margin-block-start:var(--space-1); font-size:var(--step-0); font-weight:500; color:var(--text-1); line-height:var(--lh-tight);}
+
+.ab-ctas{display:flex; flex-wrap:wrap; gap:var(--space-3); margin-block-start:var(--space-8);}
+
+.ab-portrait{
+  grid-area:photo; align-self:center;
+  position:relative; overflow:hidden;
+  aspect-ratio:4/5;
+  border-radius:var(--radius-l);
+  border:1px solid var(--line);
+  background:linear-gradient(165deg,var(--surface-3),var(--surface-0));
+  box-shadow:var(--shadow-4);
+}
+/* Grounds the bottom of the photo so it settles into the page. */
+.ab-portrait::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg,transparent 62%,rgba(7,5,4,.55) 100%);
+}
+.ab-portrait img{inline-size:100%; block-size:100%; object-fit:cover; object-position:50% top;}
+
+/* Load choreography: text first, then the photo. CSS only, runs once. */
+.ab-in{animation:heroIn var(--dur-5) var(--ease-out) backwards; animation-delay:calc(80ms + var(--i, 0) * 100ms);}
+.ab-portrait.ab-in{animation-name:portraitIn;}
+
+/* ---------- Numbers ---------- */
+.ab-numbers{background:var(--surface-1); border-block:1px solid var(--line); overflow:hidden;}
+/* Hairlines between cells for any count: every cell draws its left and top
+   rule, and the list is pulled 1px up and left so the outer ones fall
+   outside the band's clip. */
+.ab-stats{display:flex; flex-wrap:wrap; margin:-1px 0 0 -1px;}
+.ab-stat{
+  flex:1 1 13rem; min-inline-size:0;
+  display:flex; flex-direction:column; gap:var(--space-2);
+  padding:var(--space-8) var(--space-7);
+  border-inline-start:1px solid var(--line); border-block-start:1px solid var(--line);
+}
+.ab-stat-value{
+  font-family:var(--font-mixed); font-size-adjust:var(--xheight-match);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:var(--step-4); font-weight:600; line-height:1.1; letter-spacing:-0.02em;
+  color:var(--text-1);
+}
+.ab-stat-label{font-size:var(--step--1); color:var(--text-3); line-height:var(--lh-tight);}
+
+/* ---------- Story ---------- */
+.ab-split{display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); column-gap:var(--ab-gap); align-items:start;}
+.ab-split-head{position:sticky; inset-block-start:var(--ab-sticky);}
+.ab-split-head h2{font-size:var(--step-4);}
+
+.ab-prose{max-inline-size:62ch;}
+.ab-prose p{margin-block-end:var(--space-6);}
+.ab-prose p:last-child{margin-block-end:0;}
+.ab-prose > p:first-child{font-family:var(--font-display); font-size:var(--step-1); line-height:1.7; color:var(--text-1);}
+
+.ab-pull{
+  margin-block:var(--space-9);
+  padding-inline-start:var(--space-7);
+  border-inline-start:2px solid var(--accent-fill);
+}
+.ab-pull p{
+  margin:0;
+  font-family:var(--font-display); font-size:var(--step-3); font-weight:500;
+  line-height:1.5; color:var(--text-1); text-wrap:balance;
+}
+.ab-pull p::before{content:"“";}
+.ab-pull p::after{content:"”";}
+
+/* ---------- Journey ---------- */
+.ab-journey h2{margin-block-end:var(--space-10);}
+.ab-steps{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:var(--space-8); row-gap:var(--space-10);}
+.ab-step{position:relative; padding-block-start:var(--space-6); border-block-start:1px solid var(--line); min-inline-size:0;}
+.ab-step::before{
+  content:""; position:absolute; inset-block-start:-1px; inset-inline-start:0;
+  inline-size:var(--space-10); block-size:2px; background:var(--accent-fill);
+  transform:scaleX(0); transform-origin:left;
+  transition:transform var(--dur-4) var(--ease-out);
+}
+.ab-steps.inview .ab-step::before{transform:scaleX(1);}
+.ab-steps.inview .ab-step:nth-child(2)::before{transition-delay:calc(var(--stagger) * 1);}
+.ab-steps.inview .ab-step:nth-child(3)::before{transition-delay:calc(var(--stagger) * 2);}
+.ab-steps.inview .ab-step:nth-child(4)::before{transition-delay:calc(var(--stagger) * 3);}
+.ab-steps.inview .ab-step:nth-child(5)::before{transition-delay:calc(var(--stagger) * 4);}
+.ab-steps.inview .ab-step:nth-child(n+6)::before{transition-delay:calc(var(--stagger) * 5);}
+.ab-step-year{
+  display:block;
+  font-family:var(--font-display); font-size:var(--step-4); font-weight:600;
+  line-height:1.1; color:var(--text-1);
+}
+.ab-step:last-child .ab-step-year{color:var(--accent-ink);}
+.ab-step-body{margin-block-start:var(--space-4);}
+.ab-step h3{font-size:var(--step-1);}
+.ab-step p{margin-block-start:var(--space-2); font-size:var(--step--1); line-height:1.7; max-inline-size:36ch;}
+
+/* ---------- Work ---------- */
+.ab-work-head{
+  display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); column-gap:var(--ab-gap);
+  align-items:end; margin-block-end:var(--space-10);
+}
+.ab-work-head p{font-size:var(--step-1); max-inline-size:46ch;}
+.ab-areas{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-8);}
+.ab-area{position:relative; padding-block-start:var(--space-6); border-block-start:1px solid var(--line-strong); min-inline-size:0;}
+.ab-area::before{
+  content:""; position:absolute; inset-block-start:-1px; inset-inline-start:0;
+  inline-size:100%; block-size:1px; background:var(--accent-ink);
+  transform:scaleX(0); transform-origin:left;
+  transition:transform var(--dur-3) var(--ease-out);
+}
+.ab-area:hover::before{transform:scaleX(1);}
+.ab-area h3{font-size:var(--step-2);}
+.ab-area p{margin-block-start:var(--space-3); font-size:var(--step--1); line-height:1.7;}
+
+/* ---------- Mission ---------- */
+.ab-mission-fig{text-align:center;}
+.ab-mission-fig::before{
+  content:""; display:block; margin:0 auto var(--space-8);
+  inline-size:var(--space-10); block-size:2px; background:var(--accent-fill);
+}
+.ab-mission-fig blockquote p{
+  font-family:var(--font-display); font-size:var(--step-4); font-weight:500;
+  line-height:1.45; color:var(--text-1); text-wrap:balance;
+  max-inline-size:26ch; margin-inline:auto; /* ch of the quote face, not the body */
+}
+.ab-mission-fig figcaption{margin-block-start:var(--space-7); font-size:var(--step--1); color:var(--text-3);}
+.ab-mission-fig figcaption::before{content:"— ";}
+
+/* ---------- Questions ---------- */
+.ab-qa{border-block-start:1px solid var(--line);}
+.ab-qa:last-child{border-block-end:1px solid var(--line);}
+.ab-qa summary{
+  display:flex; align-items:center; justify-content:space-between; gap:var(--space-6);
+  padding-block:var(--space-6); cursor:pointer; list-style:none;
+  border-radius:var(--radius-xs);
+}
+.ab-qa summary::-webkit-details-marker{display:none;}
+.ab-qa summary:focus-visible{outline:2px solid var(--accent-ink); outline-offset:var(--space-1);}
+.ab-qa h3{font-size:var(--step-1); transition:color var(--dur-2) var(--ease-out);}
+.ab-qa summary:hover h3{color:var(--accent-ink);}
+/* Plus that becomes a minus: the vertical stroke folds away. */
+.ab-qa-icon{position:relative; flex:0 0 auto; inline-size:var(--space-5); block-size:var(--space-5);}
+.ab-qa-icon::before,.ab-qa-icon::after{
+  content:""; position:absolute; inset:0; margin:auto; background:var(--text-2);
+  inline-size:100%; block-size:1.5px; border-radius:1px;
+  transition:transform var(--dur-3) var(--ease-out), background var(--dur-2);
+}
+.ab-qa-icon::after{transform:rotate(90deg);}
+.ab-qa[open] .ab-qa-icon::after{transform:rotate(0deg);}
+.ab-qa[open] .ab-qa-icon::before,.ab-qa[open] .ab-qa-icon::after{background:var(--accent-ink);}
+.ab-qa-body{padding-block-end:var(--space-6); max-inline-size:62ch;}
+.ab-qa-body p + p{margin-block-start:var(--space-4);}
+.ab-qa[open] .ab-qa-body{animation:abFade var(--dur-3) var(--ease-out);}
+@keyframes abFade{from{opacity:0; transform:translateY(-6px);}to{opacity:1; transform:none;}}
+
+/* ---------- Connect ---------- */
+.ab-connect-box{
+  position:relative; overflow:hidden; text-align:center;
+  padding:var(--space-11) var(--space-7);
+  background:radial-gradient(40rem 22rem at 50% 0%, var(--accent-dim), transparent 70%), var(--surface-1);
+  border:1px solid var(--line); border-radius:var(--radius-xl);
+}
+.ab-connect-box h2{font-size:var(--step-4);}
+.ab-connect-box > p{margin:var(--space-4) auto 0; max-inline-size:48ch; font-size:var(--step-1);}
+.ab-connect-links{display:flex; flex-wrap:wrap; justify-content:center; gap:var(--space-3); margin-block-start:var(--space-8);}
+.ab-mail{margin-block-start:var(--space-7); font-size:var(--step--1); color:var(--text-3);}
+.ab-mail a{
+  font-family:var(--font-mixed); color:var(--text-1);
+  border-block-end:1px solid var(--line-strong);
+  transition:border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.ab-mail a:hover{color:var(--accent-ink); border-color:var(--accent-ink);}
+
+/* ---------- Responsive (same breakpoints as style.css) ---------- */
+@media (max-width:1080px){
+  .ab-hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
+  /* The text column is much taller here, so the photo lines up with the name instead of floating mid-way. */
+  .ab-portrait{align-self:start; margin-block-start:var(--space-4);}
+  .ab-facts{grid-template-columns:minmax(0,1fr);}
+  .ab-split,.ab-work-head{grid-template-columns:minmax(0,1fr); row-gap:var(--space-7);}
+  .ab-split-head{position:static;}
+  .ab-steps{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ab-areas{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:760px){
+  .ab-hero{padding-block-start:calc(var(--nav-h) + var(--space-8));}
+  /* One column: name, then the photo, then the rest. */
+  .ab-hero-grid{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"head" "photo" "body";
+    grid-template-rows:auto;
+  }
+  .ab-portrait{margin-block-start:var(--space-7); inline-size:min(100%, 520px); justify-self:start;}
+  .ab-facts{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ab-stat{padding:var(--space-6) var(--space-5); flex-basis:40%;}
+  .ab-steps{grid-template-columns:minmax(0,1fr); row-gap:var(--space-8);}
+  .ab-journey h2{margin-block-end:var(--space-8);}
+  .ab-pull{margin-block:var(--space-8); padding-inline-start:var(--space-5);}
+  .ab-connect-box{padding:var(--space-10) var(--space-5); border-radius:var(--radius-l);}
+}
+@media (max-width:560px){
+  .ab-facts{grid-template-columns:minmax(0,1fr);}
+  .ab-areas{grid-template-columns:minmax(0,1fr);}
+  .ab-ctas .btn{flex:1 1 auto;}
+  .ab-connect-links .btn{flex:1 1 100%;}
+}
+@media (prefers-reduced-motion: reduce){
+  .ab-step::before{transform:scaleX(1) !important;}
+}

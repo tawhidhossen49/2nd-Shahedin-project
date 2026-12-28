@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /checkout
+Disallow: /payment-status
+
+Sitemap: https://www.shahedin.com/sitemap.xml

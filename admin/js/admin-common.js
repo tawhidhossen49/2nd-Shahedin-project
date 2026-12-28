@@ -33,6 +33,7 @@ window.Admin = (function () {
     ] },
     { title: "Website content", items: [
       { href: "home.html", key: "home", label: "Homepage", icon: "M3 11l9-8 9 8M5 10v10h14V10" },
+      { href: "about.html", key: "home", label: "About page", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" },
       { href: "portfolio.html", key: "portfolio", label: "Portfolio page", icon: "M4 19V5M4 19h16M9 19V9M14 19v-6M19 19V6" },
       { href: "community.html", key: "community", label: "Community links", icon: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
       { href: "legal.html", key: "legal", label: "Terms & privacy", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5" },
@@ -57,7 +58,7 @@ window.Admin = (function () {
     { key: "submissions", label: "Contact messages", desc: "Read and delete messages sent from the Contact page." },
     { key: "analytics", label: "Visitor analytics", desc: "See how many people visit each page." },
     { key: "ads", label: "Facebook ads", desc: "Turn Facebook ad tracking (Meta Pixel) on or off and check it works." },
-    { key: "home", label: "Homepage", desc: "Edit the text, photos and sections of the homepage." },
+    { key: "home", label: "Homepage", desc: "Edit the text, photos and sections of the homepage and the About page." },
     { key: "portfolio", label: "Portfolio page", desc: "Edit the portfolio page and its numbers." },
     { key: "community", label: "Community links", desc: "Edit the community group links students see." },
     { key: "legal", label: "Terms & privacy", desc: "Edit the Terms and Privacy pages." },

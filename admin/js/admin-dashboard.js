@@ -61,6 +61,7 @@
     chart: "M4 19V5M4 19h16M9 19V9M14 19v-6M19 19V6",
     star: "M12 2l2.9 6.3 6.9.9-5 4.9 1.2 6.9-6-3.2-6 3.2 1.2-6.9-5-4.9 6.9-.9z",
     team: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6",
+    person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7",
     megaphone: "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
   };
   const TASKS = [
@@ -73,6 +74,7 @@
     { key: "coupons", href: "/admin/coupons", icon: "tag", title: "Make a discount coupon", desc: "A code that gives buyers money off." },
     { key: "reviews", href: "/admin/reviews", icon: "star", title: "Reviews", desc: "Approve student reviews, or add reviews yourself for courses and products." },
     { key: "home", href: "/admin/home", icon: "home", title: "Edit the homepage", desc: "Change the text, photos and sections visitors see first." },
+    { key: "home", href: "/admin/about", icon: "person", title: "Edit the About page", desc: "Shahedin's full story, photo and facts. Google and AI tools read this page." },
     { key: "settings", href: "/admin/settings", icon: "phone", title: "Change contact details", desc: "Phone, email, WhatsApp and social media links." },
     { key: "analytics", href: "/admin/analytics", icon: "chart", title: "See visitor numbers", desc: "How many people visit, and which pages." },
     { key: "ads", href: "/admin/ads", icon: "megaphone", title: "Facebook ads", desc: "Turn Facebook ad tracking on or off, and check it works." },

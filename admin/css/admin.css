@@ -861,3 +861,40 @@ svg:where(:not([width]):not([height])){ inline-size:1.15em; block-size:1.15em; f
 .ads-empty{ padding:18px; border-radius:var(--radius-m); background:var(--surface-2); border:1px solid var(--line); line-height:1.7; }
 .ads-empty .hint{ display:block; margin-top:4px; }
 .ads-readonly{ padding:10px 12px; border-radius:var(--radius-s); background:var(--surface-3); border:1px solid var(--line); font-family:ui-monospace,Consolas,monospace; letter-spacing:.04em; }
+
+/* ---------- About page editor (admin/about.html) ---------- */
+.ab-toolbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+.ab-toolbar p{ font-size:.86rem; color:var(--text-2); margin:0; }
+.ab-list-block{ margin:4px 0 20px; }
+.ab-list-label{ font-size:.8rem; font-weight:600; color:var(--text-2); margin-bottom:8px; }
+.ab-list-label .hint{ font-weight:400; }
+.ab-list{ display:flex; flex-direction:column; gap:10px; margin-bottom:10px; }
+.ab-list:empty{ display:none; }
+.ab-item{ display:flex; gap:10px; align-items:flex-start; margin-bottom:0; padding:12px; }
+.ab-item-fields{ flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.ab-item-fields.is-row{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); }
+.ab-item-fields input,
+.ab-item-fields textarea{
+  width:100%; background:var(--surface-3); border:1px solid var(--line-strong); border-radius:var(--radius-s);
+  padding:8px 10px; color:var(--text-1); font:inherit; font-size:.9rem; line-height:1.6;
+}
+.ab-item-fields textarea{ resize:vertical; min-height:44px; }
+.ab-item-fields input:focus,
+.ab-item-fields textarea:focus{ outline:none; border-color:var(--accent-line); }
+.ab-item-tools{ display:flex; flex-direction:column; gap:6px; flex-shrink:0; }
+/* Two short fields side by side: keep the buttons on one line so the card stays one row tall. */
+.ab-item:has(.is-row){ align-items:center; }
+.ab-item:has(.is-row) .ab-item-tools{ flex-direction:row; }
+.ab-item:first-child [data-move="-1"],
+.ab-item:last-child [data-move="1"]{ opacity:.35; pointer-events:none; }
+.ab-photo{ display:flex; gap:18px; align-items:flex-start; margin-bottom:12px; }
+.ab-photo-preview{ width:112px; aspect-ratio:4/5; object-fit:cover; border-radius:var(--radius-m); background:var(--surface-3); border:1px solid var(--line); flex-shrink:0; }
+.ab-photo-fields{ flex:1; min-width:0; }
+.ab-count{ margin-top:2px; }
+.ab-count.is-over{ color:var(--warn); }
+@media (max-width:640px){
+  .ab-item-fields.is-row{ grid-template-columns:minmax(0,1fr); }
+  .ab-photo{ flex-direction:column; }
+  .ab-item-tools{ flex-direction:row; }
+  .ab-item{ flex-direction:column; }
+}

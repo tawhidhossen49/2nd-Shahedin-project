@@ -411,6 +411,7 @@ svg[stroke]{stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
 .mobile-menu.open .nav-link:nth-child(4){animation-delay:210ms;}
 .mobile-menu.open .nav-link:nth-child(5){animation-delay:260ms;}
 .mobile-menu.open .nav-link:nth-child(6){animation-delay:310ms;}
+.mobile-menu.open .nav-link:nth-child(7){animation-delay:360ms;}
 @keyframes menuIn{to{opacity:1; transform:none;}}
 .mobile-menu .nav-link::after{display:none;}
 .mobile-menu-foot{margin-block-start:auto; padding-block-start:var(--space-7); display:flex; flex-direction:column; gap:var(--space-4);}
@@ -1015,6 +1016,10 @@ svg[stroke]{stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
 }
 .inview .timeline-h-item::before,.timeline-h-item:hover::before{transform:scaleX(1);}
 .timeline-h-item .yr{display:block; font-weight:700; color:var(--accent-ink); margin-block-end:6px;}
+/* "Read the full story" — the homepage story links to the About page. */
+.about-more{margin-block-start:var(--space-8);}
+.about-more svg{transition:transform var(--dur-2) var(--ease-out);}
+.about-more:hover svg{transform:translateX(3px);}
 
 .growth-track{position:relative; max-width:780px; margin-inline:auto;}
 .growth-track::before{
@@ -2390,6 +2395,15 @@ html.vp-open,html.vp-open body{overflow:hidden;}
   }
   .dash-side .side-link{white-space:nowrap; font-size:var(--step--2); padding:9px 12px;}
   .dash-main{padding-block-start:var(--space-8);}
+}
+
+/* Tablet: five links plus the buttons only fit with tighter spacing. */
+@media (min-width:761px) and (max-width:900px){
+  .site-nav{gap:var(--space-3);}
+  .nav-center{gap:clamp(var(--space-4), 1.6vw + 2px, var(--space-6));}
+  .nav-right{gap:var(--space-2);}
+  .nav-login{padding:8px 14px;}
+  .nav-cta{padding:10px 16px;}
 }
 
 @media (max-width:760px){

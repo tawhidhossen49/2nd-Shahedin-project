@@ -6,7 +6,7 @@
    Nothing is decorative: the portrait and his name carry the page.
 
    Rhythm, top to bottom: a full-height portrait hero -> a moving band of
-   his topics -> oversized numbers -> the story beside a second photo -> a
+   his topics -> the story beside a second photo -> a
    timeline that fills red as you read -> his latest videos -> topic cards
    -> the one red section (mission) -> questions -> a closing box.
 
@@ -14,7 +14,6 @@
    ========================================================================= */
 .about-page{
   --ab-name: clamp(4rem, 1.6rem + 9.4vw, 10.5rem);
-  --ab-num: clamp(2.4rem, 1rem + 4vw, 4.75rem);
   --ab-year: clamp(3rem, 1.4rem + 5vw, 6.5rem);
   --ab-h2: var(--step-5);
   --ab-gap: clamp(var(--space-9), 6vw, var(--space-12));
@@ -132,28 +131,6 @@
 @keyframes abMarquee{to{transform:translateX(-50%);}}
 
 /* =========================================================================
-   Numbers
-   ========================================================================= */
-.ab-numbers{padding-block:var(--section-md) 0;}
-.ab-stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr));}
-.ab-stat{
-  min-inline-size:0;
-  display:flex; flex-direction:column; align-items:center; gap:var(--space-3);
-  padding-inline:var(--space-4); text-align:center;
-  border-inline-start:1px solid var(--line);
-}
-.ab-stat:first-child{border-inline-start:0;}
-.ab-stat-value{
-  font-family:var(--font-mixed);
-  font-variant-numeric:tabular-nums lining-nums;
-  font-size:var(--ab-num); font-weight:600;
-  line-height:1; letter-spacing:-0.045em;
-  color:var(--text-1); white-space:nowrap;
-}
-.ab-stat-unit{color:var(--accent-ink); margin-inline-start:0.04em;}
-.ab-stat-label{font-size:var(--step-0); color:var(--text-2); line-height:var(--lh-tight);}
-
-/* =========================================================================
    Story
    ========================================================================= */
 .ab-story-grid{
@@ -161,24 +138,31 @@
   column-gap:var(--ab-gap); align-items:start;
 }
 .ab-story-photo{position:sticky; inset-block-start:var(--ab-sticky); margin:0;}
-/* An offset hairline behind the photo, like a print mount. */
-.ab-story-frame{position:relative; isolation:isolate;}
-.ab-story-frame::before{
-  content:""; position:absolute; inset:0; z-index:-1;
-  border:1px solid var(--line-accent); border-radius:var(--radius-l);
-  transform:translate(var(--space-4), var(--space-4));
+/* The photo sits in a dark mount, like a framed print: an outer card with a
+   hairline that warms to red at the top, an inner photo with concentric
+   corners (outer radius = inner radius + padding), and red light pooling
+   underneath. */
+.ab-story-frame{
+  position:relative; isolation:isolate;
+  padding:var(--space-3);
+  border-radius:calc(var(--radius-l) + var(--space-3));
+  background:
+    linear-gradient(var(--surface-2), var(--surface-1)) padding-box,
+    linear-gradient(160deg, var(--line-accent), var(--line) 38%, var(--line) 70%, rgba(244,103,125,0.18)) border-box;
+  border:1px solid transparent;
+  box-shadow:var(--shadow-4);
+}
+.ab-story-frame::after{
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+  inset:auto 12% calc(var(--space-9) * -1);
+  block-size:42%;
+  background:radial-gradient(closest-side, rgba(193,18,47,0.38), transparent);
+  filter:blur(28px);
 }
 .ab-story-frame img{
   display:block; inline-size:100%; aspect-ratio:4/5; object-fit:cover; object-position:50% 20%;
   border-radius:var(--radius-l);
-  box-shadow:var(--shadow-4), 0 40px 90px -40px rgba(193,18,47,0.45);
 }
-.ab-story-photo figcaption{
-  display:flex; align-items:center; gap:var(--space-3);
-  margin-block-start:var(--space-7);
-  font-size:var(--step--1); color:var(--text-3); line-height:var(--lh-tight);
-}
-.ab-story-photo figcaption::before{content:""; flex:0 0 var(--space-7); block-size:1px; background:var(--accent-ink);}
 
 .ab-story-text h2{margin-block-end:var(--space-8);}
 .ab-prose{max-inline-size:62ch;}
@@ -356,37 +340,64 @@
 @keyframes abDrop{from{opacity:0; transform:translateY(-6px);}to{opacity:1; transform:none;}}
 
 /* =========================================================================
-   Closing box
+   Closing box: the portrait fills the right side and fades into the card
    ========================================================================= */
 .ab-connect-box{
   position:relative; overflow:hidden; isolation:isolate;
-  display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr); align-items:end;
-  padding-inline:var(--space-11) 0;
+  min-block-size:clamp(30rem, 42vw, 36rem);
+  display:flex; align-items:center;
+  border-radius:var(--radius-xl);
+  /* hairline border that is red at the top-right, where the portrait is */
   background:
-    radial-gradient(40rem 26rem at 85% 100%, var(--accent-dim), transparent 70%),
-    radial-gradient(30rem 20rem at 0% 0%, rgba(255,179,122,0.05), transparent 70%),
-    var(--surface-1);
-  border:1px solid var(--line); border-radius:var(--radius-xl);
+    radial-gradient(44rem 34rem at 88% 40%, rgba(193,18,47,0.22), transparent 66%),
+    radial-gradient(30rem 22rem at 0% 100%, rgba(255,179,122,0.05), transparent 70%),
+    linear-gradient(135deg, var(--surface-2), var(--surface-1)) padding-box,
+    linear-gradient(225deg, var(--line-accent), var(--line) 45%, var(--line)) border-box;
+  border:1px solid transparent;
+  box-shadow:var(--shadow-4);
 }
-.ab-connect-copy{padding-block:var(--space-11);}
-.ab-connect-copy > p{margin-block-start:var(--space-4); max-inline-size:44ch; font-size:var(--step-1);}
-.ab-connect-links{display:flex; flex-wrap:wrap; gap:var(--space-3); margin-block-start:var(--space-8);}
-.ab-connect-links .btn{gap:var(--space-2);}
-.ab-mail{margin-block-start:var(--space-7); font-size:var(--step--1); color:var(--text-3);}
-.ab-mail a{
-  font-family:var(--font-mixed); color:var(--text-1);
-  border-block-end:1px solid var(--line-strong);
-  transition:border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
-}
-.ab-mail a:hover{color:var(--accent-ink); border-color:var(--accent-ink);}
 .ab-connect-portrait{
-  align-self:end; justify-self:end;
-  inline-size:100%; max-block-size:460px; object-fit:cover; object-position:50% 10%;
-  -webkit-mask-image:linear-gradient(to right, transparent, #000 40%), linear-gradient(to bottom, transparent, #000 22%);
+  position:absolute; z-index:-1;
+  inset-block:0; inset-inline-end:0;
+  inline-size:min(46%, 560px); block-size:100%;
+  object-fit:cover; object-position:50% 12%;
+  -webkit-mask-image:linear-gradient(to right, transparent 0%, #000 42%), linear-gradient(to bottom, #000 72%, transparent 100%);
   -webkit-mask-composite:source-in;
-          mask-image:linear-gradient(to right, transparent, #000 40%), linear-gradient(to bottom, transparent, #000 22%);
+          mask-image:linear-gradient(to right, transparent 0%, #000 42%), linear-gradient(to bottom, #000 72%, transparent 100%);
           mask-composite:intersect;
 }
+.ab-connect-copy{
+  position:relative;
+  inline-size:min(100%, 40rem);
+  padding:var(--space-11) var(--space-11);
+}
+.ab-connect-text{margin-block-start:var(--space-5); max-inline-size:40ch; font-size:var(--step-1); line-height:1.75;}
+.ab-connect-links{display:flex; flex-wrap:wrap; gap:var(--space-3); margin-block-start:var(--space-8);}
+.ab-connect-links .btn{gap:var(--space-2);}
+
+/* The email as one clear, clickable row. */
+.ab-mail{
+  display:inline-flex; align-items:center; gap:var(--space-4);
+  margin-block-start:var(--space-9);
+  padding-block-start:var(--space-7);
+  border-block-start:1px solid var(--line);
+  min-inline-size:min(100%, 26rem);
+  color:var(--text-1);
+}
+.ab-mail-icon{
+  flex:0 0 auto; display:grid; place-items:center;
+  inline-size:var(--space-10); block-size:var(--space-10); border-radius:50%;
+  background:var(--surface-3); border:1px solid var(--line-strong); color:var(--accent-ink);
+  transition:background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.ab-mail-text{display:flex; flex-direction:column; gap:var(--space-1); min-inline-size:0;}
+.ab-mail-label{font-size:var(--step--1); color:var(--text-3); line-height:var(--lh-tight);}
+.ab-mail-addr{font-family:var(--font-mixed); font-size:var(--step-1); font-weight:500; overflow-wrap:anywhere; transition:color var(--dur-2) var(--ease-out);}
+.ab-mail-arrow{display:grid; margin-inline-start:auto; color:var(--text-3); transition:transform var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);}
+.ab-mail:hover .ab-mail-icon{background:var(--accent-fill); border-color:var(--accent-fill); color:var(--text-on-accent);}
+.ab-mail:hover .ab-mail-addr{color:var(--accent-ink);}
+.ab-mail:hover .ab-mail-arrow{transform:translate(2px,-2px); color:var(--accent-ink);}
+.ab-mail:focus-visible{outline:2px solid var(--accent-ink); outline-offset:var(--space-2); border-radius:var(--radius-xs);}
 
 /* =========================================================================
    Responsive (same breakpoints as style.css)
@@ -395,13 +406,12 @@
   .ab-portrait{inline-size:58vw;}
   .ab-hero-copy{max-inline-size:56%;}
   .ab-facts{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--space-5); max-inline-size:62%;}
-  .ab-stats{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--space-9);}
-  .ab-stat:nth-child(odd){border-inline-start:0;}
   .ab-split,.ab-work-head{grid-template-columns:minmax(0,1fr); row-gap:var(--space-7);}
   .ab-split-head{position:static;}
   .ab-areas{grid-template-columns:repeat(2,minmax(0,1fr));}
   .ab-area{min-block-size:18rem;}
-  .ab-connect-box{padding-inline-start:var(--space-9);}
+  .ab-connect-copy{padding:var(--space-10) var(--space-9);}
+  .ab-connect-portrait{inline-size:50%;}
 }
 @media (max-width:900px){
   .ab-story-grid{grid-template-columns:minmax(0,1fr); row-gap:var(--space-10);}
@@ -434,26 +444,30 @@
 
   .ab-pull{margin-block:var(--space-9); padding-block-start:var(--space-8);}
   .ab-pull::before{font-size:6rem;}
-  .ab-connect-box{grid-template-columns:minmax(0,1fr); padding-inline:var(--space-6); border-radius:var(--radius-l);}
-  .ab-connect-copy{padding-block:var(--space-10);}
-  .ab-connect-portrait{display:none;}
+  /* Portrait on top of the card, fading into it; the words below. */
+  .ab-connect-box{flex-direction:column; align-items:stretch; min-block-size:0; border-radius:var(--radius-l);}
+  .ab-connect-portrait{
+    position:relative; inset:auto; inline-size:100%; block-size:auto; aspect-ratio:1/1; max-block-size:360px;
+    -webkit-mask-image:linear-gradient(to bottom, #000 55%, transparent 100%);
+            mask-image:linear-gradient(to bottom, #000 55%, transparent 100%);
+  }
+  .ab-connect-copy{inline-size:100%; padding:0 var(--space-6) var(--space-9); margin-block-start:calc(var(--space-10) * -1);}
+  .ab-mail{min-inline-size:0; inline-size:100%; gap:var(--space-3);}
+  .ab-mail-icon{inline-size:var(--space-9); block-size:var(--space-9);}
+  .ab-mail-arrow{display:none;}
+  .ab-mail-addr{font-size:var(--step-0);}
 }
 @media (max-width:560px){
   .ab-facts{grid-template-columns:repeat(2,minmax(0,1fr));}
   .ab-areas{grid-template-columns:minmax(0,1fr);}
   .ab-area{min-block-size:0;}
   .ab-area h3{margin-block-start:var(--space-8);}
-  .ab-stat{padding-inline:var(--space-3);}
   .ab-ctas .btn{flex:1 1 auto;}
   .ab-connect-links .btn{flex:1 1 100%;}
+  .ab-mail-addr{font-size:var(--step--1);}
 }
 @media (prefers-reduced-motion: reduce){
   .ab-band-track{animation:none;}
   .ab-timeline::after{transition:none;}
 }
 
-/* Count-up (js/about-page.js): the real number keeps its place but is
-   invisible; the counting copy sits exactly over it. */
-.ab-stat-num{position:relative; display:inline-block;}
-.ab-stat-num.is-counting{color:transparent;}
-.ab-count{position:absolute; inset-block-start:0; inset-inline-end:0; color:var(--text-1);}

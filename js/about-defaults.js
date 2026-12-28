@@ -34,12 +34,6 @@ window.SHAHEDIN_ABOUT_DEFAULTS = {
   cta2_label: "যোগাযোগ করুন",
   cta2_href: "/contact",
 
-  numbers: [
-    { value: "950K+", label: "ইউটিউব ও ফেসবুকে কমিউনিটি" },
-    { value: "100M+", label: "মোট ভিউ" },
-    { value: "3–4M", label: "প্রতি মাসের ভিউ" },
-    { value: "500+", label: "প্রকাশিত ভিডিও" },
-  ],
 
   story_title: "গ্রাম থেকে উঠে আসার গল্প",
   story: [
@@ -50,7 +44,6 @@ window.SHAHEDIN_ABOUT_DEFAULTS = {
   ],
   story_image_url: "https://api.shahedin.com/media/home/1793795735428-03cgcr.webp",
   story_image_alt: "ক্যামেরার সামনে কথা বলছেন শাহেদীন",
-  story_image_caption: "ক্যামেরার সামনে, সহজ বাংলায় বোঝানোর কাজে।",
   quote: "বাংলা ভাষায় জটিল বিষয়গুলো সহজভাবে ব্যাখ্যা করার মতো কনটেন্ট খুবই কম ছিল। সেই অভাব থেকেই শুরু।",
 
   journey_title: "যাত্রাপথ",

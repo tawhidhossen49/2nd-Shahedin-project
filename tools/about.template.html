@@ -63,17 +63,10 @@
     <div class="ab-band-track" data-ab-list="marquee" data-ab-sig="{{sig:marquee}}">{{list:marquee}}</div>
   </div>
 
-  <section class="ab-numbers" data-ab-section="numbers" aria-label="এক নজরে">
-    <div class="container">
-      <ul class="ab-stats reveal" data-ab-list="numbers" data-ab-sig="{{sig:numbers}}">{{list:numbers}}</ul>
-    </div>
-  </section>
-
   <section class="section-pad ab-story" data-ab-section="story" aria-labelledby="ab-story-title">
     <div class="container ab-story-grid">
       <figure class="ab-story-photo reveal">
         <div class="ab-story-frame"><img src="{{t:story_image_url}}" alt="{{t:story_image_alt}}" data-ab-img="story_image_url" data-ab-alt="story_image_alt" width="800" height="1000" loading="lazy" decoding="async"></div>
-        <figcaption data-ab-text="story_image_caption">{{t:story_image_caption}}</figcaption>
       </figure>
       <div class="ab-story-text">
         <h2 id="ab-story-title" class="reveal" data-ab-text="story_title">{{t:story_title}}</h2>
@@ -129,19 +122,23 @@
     </div>
   </section>
 
-  <section class="section-pad-sm ab-connect" aria-labelledby="ab-connect-title">
+  <section class="section-pad ab-connect" aria-labelledby="ab-connect-title">
     <div class="container">
       <div class="ab-connect-box reveal">
+        <img class="ab-connect-portrait" src="{{t:image_url}}" alt="" data-ab-img="image_url" width="800" height="1024" loading="lazy" decoding="async">
         <div class="ab-connect-copy">
           <h2 id="ab-connect-title" data-ab-text="connect_title">{{t:connect_title}}</h2>
-          <p data-ab-text="connect_text">{{t:connect_text}}</p>
+          <p class="ab-connect-text" data-ab-text="connect_text">{{t:connect_text}}</p>
           <div class="ab-connect-links">
             <a href="{{social:youtube}}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-link="social.youtube" data-hide-if-empty><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1z"/></svg>ইউটিউবে দেখুন</a>
             <a href="{{social:facebook}}" target="_blank" rel="noopener" class="btn btn-ghost btn-lg" data-link="social.facebook" data-hide-if-empty><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.6c0-.9.6-1.1 1-1.1h2.6V1.6L14 1.5c-4 0-4.9 3-4.9 4.9v2.1H6.8v4h2.3V22.5H14V12.5h3.3l.4-4z"/></svg>ফেসবুক পেজ</a>
           </div>
-          <p class="ab-mail">ব্যবসা ও সহযোগিতার জন্য: <a href="mailto:{{contact:email}}" data-link="contact.email" data-setting="contact.email">{{contact:email}}</a></p>
+          <a class="ab-mail" href="mailto:{{contact:email}}" data-link="contact.email">
+            <span class="ab-mail-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></span>
+            <span class="ab-mail-text"><span class="ab-mail-label">ব্যবসা ও সহযোগিতার জন্য</span><span class="ab-mail-addr" data-setting="contact.email">{{contact:email}}</span></span>
+            <span class="ab-mail-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+          </a>
         </div>
-        <img class="ab-connect-portrait" src="{{t:image_url}}" alt="" data-ab-img="image_url" width="800" height="1024" loading="lazy" decoding="async">
       </div>
     </div>
   </section>

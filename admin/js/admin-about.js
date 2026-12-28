@@ -49,7 +49,6 @@
      move it up or down (order matters: the journey reads top to bottom). */
   const LISTS = {
     facts: { add: "+ Add a fact", fields: [{ k: "label", label: "Label, e.g. পড়াশোনা" }, { k: "value", label: "Value, e.g. ঢাকা বিশ্ববিদ্যালয়" }], row: true },
-    numbers: { add: "+ Add a number", fields: [{ k: "value", label: "Number, e.g. 950K+" }, { k: "label", label: "What it counts, e.g. মোট ভিউ" }], row: true },
     story: { add: "+ Add a paragraph", plain: true, label: "Paragraph" },
     journey: { add: "+ Add a year", fields: [{ k: "year", label: "Year, e.g. ২০২০" }, { k: "title", label: "Title, e.g. প্রথম ভিডিও" }, { k: "text", label: "One or two sentences", area: true }] },
     work: { add: "+ Add a topic", fields: [{ k: "title", label: "Topic, e.g. ভূরাজনীতি" }, { k: "text", label: "One sentence about it", area: true }] },
@@ -151,13 +150,10 @@
           ${field("cta2_href", "Button 2 link", { placeholder: "/contact" })}
         </div>`)}
 
-      ${panel("Numbers", "The strip of big numbers under the top section.", listBlock("numbers", "Numbers", "best with 4. Remove them all to hide the strip"))}
-
       ${panel("Story", "The life story, in Shahedin's own words, beside a second photo.", `
         ${field("story_title", "Heading", { full: true })}
         ${photoBlock("story_image_url", "Story photo", "upright (4:5). Leave empty to keep the current one.",
-          field("story_image_alt", "Photo description", { placeholder: "ক্যামেরার সামনে কথা বলছেন শাহেদীন" }) +
-          field("story_image_caption", "Caption under the photo", { hint: "optional" }))}
+          field("story_image_alt", "Photo description", { placeholder: "ক্যামেরার সামনে কথা বলছেন শাহেদীন" }))}
         ${listBlock("story", "Paragraphs")}
         ${field("quote", "Highlighted quote", { textarea: true, full: true, rows: 2, hint: "shown large after the second paragraph. No quotation marks needed, the page adds them. Leave empty for none" })}`)}
 

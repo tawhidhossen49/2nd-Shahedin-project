@@ -88,19 +88,6 @@
         .map((f) => `<div class="ab-fact"><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`)
         .join(""),
 
-    numbers: (d) =>
-      clean(d.numbers, ["value", "label"])
-        .map((n) => {
-          const v = String(n.value || "").trim();
-          // "950K+" -> 950 counts up, "K+" stays; "3–4M" has a second number, so it stays as typed.
-          const m = v.match(/^(\d+(?:\.\d+)?)(\D*)$/);
-          const value = m
-            ? `<span class="ab-stat-num" data-count="${esc(m[1])}">${esc(m[1])}</span><span class="ab-stat-unit">${esc(m[2])}</span>`
-            : `<span class="ab-stat-num">${esc(v)}</span>`;
-          return `<li class="ab-stat"><span class="ab-stat-value">${value}</span><span class="ab-stat-label">${esc(n.label)}</span></li>`;
-        })
-        .join(""),
-
     // The pull quote sits after the second paragraph (or last, if there are fewer).
     story: (d) => {
       const ps = paragraphs(d.story);
@@ -165,7 +152,7 @@
   }
 
   // Which field decides whether a whole section shows at all: a list, or a text.
-  const SECTION_FIELD = { numbers: "numbers", story: "story", journey: "journey", work: "work", marquee: "work", faq: "faq", mission: "mission" };
+  const SECTION_FIELD = { story: "story", journey: "journey", work: "work", marquee: "work", faq: "faq", mission: "mission" };
   function sectionEmpty(name, d) {
     const k = SECTION_FIELD[name];
     if (!k) return false;
@@ -264,9 +251,11 @@
     doc.querySelectorAll("[data-ab-list]").forEach((el) => {
       const key = el.getAttribute("data-ab-list");
       const fp = listSig(key, d);
-      if (el.getAttribute("data-ab-sig") === fp) return;
-      el.innerHTML = LISTS[key](d);
-      el.setAttribute("data-ab-sig", fp);
+      if (el.getAttribute("data-ab-sig") !== fp) {
+        el.innerHTML = LISTS[key](d);
+        el.setAttribute("data-ab-sig", fp);
+      }
+      el.hidden = !el.innerHTML.trim(); // an emptied list leaves no bare rule or gap behind
     });
     doc.querySelectorAll("[data-ab-section]").forEach((el) => {
       el.hidden = sectionEmpty(el.getAttribute("data-ab-section"), d);
@@ -278,7 +267,6 @@
     setMeta('meta[property="og:description"]', "content", d.seo_description);
     setMeta('meta[property="og:image"]', "content", absUrl(d.image_url));
     writeJsonLd();
-    if (!counted) zeroNumbers();
   }
 
   function writeJsonLd() {
@@ -295,50 +283,6 @@
 
   /* ---------- motion ---------- */
   const reduce = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const numbersEl = doc.querySelector(".ab-numbers");
-  let counted = reduce || !("IntersectionObserver" in root) || !numbersEl;
-
-  /* Numbers count up the first time they come into view. The real number
-     always stays in the page (search engines and screen readers read it);
-     only a copy drawn on top of it, hidden from them, counts. The copy is set
-     to 0 while the numbers are still below the screen, so nobody sees a drop. */
-  function zeroNumbers() {
-    if (counted || !numbersEl || numbersEl.getBoundingClientRect().top < root.innerHeight) return;
-    numbersEl.querySelectorAll(".ab-stat-num[data-count]").forEach((el) => {
-      if (el.querySelector(".ab-count")) return;
-      el.classList.add("is-counting");
-      el.insertAdjacentHTML("beforeend", '<span class="ab-count" aria-hidden="true">0</span>');
-    });
-  }
-  function countUp() {
-    counted = true;
-    numbersEl.querySelectorAll(".ab-stat-num[data-count]").forEach((el) => {
-      const copy = el.querySelector(".ab-count");
-      if (!copy) return;
-      const raw = el.getAttribute("data-count");
-      const target = Number(raw);
-      const decimals = (raw.split(".")[1] || "").length;
-      const start = performance.now();
-      const dur = 1600;
-      (function frame(now) {
-        const t = Math.min(1, (now - start) / dur);
-        copy.textContent = (target * (1 - Math.pow(1 - t, 4))).toFixed(decimals);
-        if (t < 1) return root.requestAnimationFrame(frame);
-        copy.remove();
-        el.classList.remove("is-counting");
-      })(start);
-    });
-  }
-  if (!counted) {
-    zeroNumbers();
-    const io = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      countUp();
-    }, { threshold: 0.35 });
-    io.observe(numbersEl);
-  }
-
   // Journey: the line fills red as you read down, and each year lights up as the line reaches it.
   const line = doc.querySelector(".ab-timeline");
   if (line) {

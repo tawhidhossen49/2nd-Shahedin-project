@@ -142,9 +142,15 @@
    ========================================================================= */
 .ab-story-grid{
   display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+  grid-template-areas:"photo text" "aside text"; grid-template-rows:auto 1fr;
   column-gap:var(--ab-gap); align-items:start;
 }
-.ab-story-photo{position:sticky; inset-block-start:var(--ab-sticky); margin:0;}
+.ab-story-photo{grid-area:photo; margin:0;}
+.ab-story-text{grid-area:text;}
+/* The quote fills the column under the photo, so both sides stay full. */
+.ab-story-aside{grid-area:aside; margin-block-start:var(--space-10);}
+.ab-story-aside .ab-pull{margin:0;}
+.ab-story-aside .ab-pull p{font-size:var(--step-3);}
 /* From Uiverse.io by dylanharriscameron - https://uiverse.io/dylanharriscameron/stupid-mole-90
    MIT License, Copyright (c) dylanharriscameron (Dylan)
 
@@ -444,8 +450,9 @@
   }
   /* The name rides up onto the photo's faded bottom. */
   .ab-hero-copy{margin-block-start:calc(var(--ab-name) * -1.05); max-inline-size:none;}
-  .ab-story-grid{grid-template-columns:minmax(0,1fr); row-gap:var(--space-10);}
-  .ab-story-photo{position:static; max-inline-size:480px;}
+  .ab-story-grid{grid-template-columns:minmax(0,1fr); grid-template-areas:"photo" "text" "aside"; grid-template-rows:none; row-gap:var(--space-10);}
+  .ab-story-aside{margin-block-start:0;}
+  .ab-story-photo{max-inline-size:480px;}
 }
 @media (max-width:760px){
   .ab-band{padding-block:var(--space-5);}

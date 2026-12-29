@@ -61,19 +61,36 @@ body{overflow-x:clip;}
 .ab-hero-copy{grid-area:copy; align-self:center; position:relative; z-index:1; container-type:inline-size;}
 /* Google Translate swaps the name for a wider word inside <font>; keep it
    inside its column so it never runs onto the photo. */
-.ab-name:has(font){font-size:min(var(--ab-name), 19cqi);}
+.ab-name:has(font){font-size:min(var(--ab-name-fit, var(--ab-name)), 19cqi);}
 .ab-portrait{grid-area:photo; align-self:end; justify-self:end; margin:0; position:relative; z-index:0;}
 .ab-portrait img{
-  display:block; block-size:min(64svh, 620px); inline-size:auto; aspect-ratio:800/1024; max-inline-size:100%;
+  display:block; block-size:min(64svh, 620px); inline-size:auto; aspect-ratio:auto 800/1024; max-inline-size:100%; object-fit:cover;
   -webkit-mask-image:linear-gradient(to right, transparent 0%, #000 12%, #000 92%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 6%, #000 86%, transparent 100%);
   -webkit-mask-composite:source-in;
           mask-image:linear-gradient(to right, transparent 0%, #000 12%, #000 92%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 6%, #000 86%, transparent 100%);
           mask-composite:intersect;
 }
 .ab-hero-copy{max-inline-size:min(100%, 46rem);}
+/* A normal photo (not a cut-out): a clean frame with a soft red glow behind,
+   no faded edges. about-page.js adds the class after looking at the image. */
+.ab-hero--photo .ab-portrait img{
+  -webkit-mask-image:none; mask-image:none;
+  block-size:min(60svh, 560px);
+  border-radius:var(--radius-l);
+  outline:1px solid var(--line-strong); outline-offset:-1px;
+  box-shadow:var(--shadow-4);
+}
+.ab-hero--photo .ab-portrait::before{
+  content:""; position:absolute; z-index:-1; inset:10% -12% -8%;
+  background:radial-gradient(closest-side, var(--accent-dim), transparent);
+  filter:blur(24px); pointer-events:none;
+}
 
 .ab-name{
-  font-size:var(--ab-name);
+  /* about-page.js sets --ab-name-fit when a long name needs a smaller size
+     to stay within two lines; a short name keeps the full size. */
+  font-size:var(--ab-name-fit, var(--ab-name));
+  text-wrap:balance;
   font-weight:700;
   line-height:1.12;
   letter-spacing:-0.02em;
@@ -460,7 +477,11 @@ body{overflow-x:clip;}
             mask-image:linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 8%, #000 62%, transparent 100%);
   }
   /* The name rides up onto the photo's faded bottom. */
-  .ab-hero-copy{margin-block-start:calc(var(--ab-name) * -1.05); max-inline-size:none;}
+  .ab-hero-copy{margin-block-start:calc(var(--ab-name-fit, var(--ab-name)) * -1.05); max-inline-size:none;}
+  /* A framed photo has no faded bottom to write on: the name sits below it. */
+  .ab-hero--photo .ab-portrait{margin-block-start:var(--space-6);}
+  .ab-hero--photo .ab-portrait img{block-size:auto; -webkit-mask-image:none; mask-image:none;}
+  .ab-hero--photo .ab-hero-copy{margin-block-start:0;}
   .ab-story-grid{grid-template-columns:minmax(0,1fr); row-gap:var(--space-10);}
   .ab-story-photo{position:static; max-inline-size:480px;}
 }

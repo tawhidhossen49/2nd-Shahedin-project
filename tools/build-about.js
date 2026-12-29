@@ -23,7 +23,7 @@ const sandbox = { window: {} };
 vm.runInNewContext(read("js/about-defaults.js"), sandbox);
 const D = sandbox.window.SHAHEDIN_ABOUT_DEFAULTS;
 const A = require(path.join(ROOT, "js/about-page.js"));
-const d = A.merge(D, null);
+let d = A.merge(D, null);
 
 function between(src, start, end, label) {
   const i = src.indexOf(start);
@@ -32,13 +32,25 @@ function between(src, start, end, label) {
   return src.slice(i, j + end.length);
 }
 
-async function settings() {
+async function rest(q) {
   const res = await fetch("https://api.shahedin.com/rest", {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: "https://www.shahedin.com" },
-    body: JSON.stringify({ table: "site_settings", method: "select", columns: "key,value", filters: [], order: [] }),
+    body: JSON.stringify(Object.assign({ method: "select", filters: [], order: [] }, q)),
   });
-  const json = await res.json();
+  if (!res.ok) throw new Error("the live site answered " + res.status + " for " + q.table);
+  return res.json();
+}
+
+/* What Shahedin saved in the admin panel is baked in, so visitors and search
+   engines get it in the first paint instead of the defaults flipping over. */
+async function saved() {
+  const json = await rest({ table: "home_content", columns: "value", filters: [["key", "eq", "about_page"]], single: "maybe" });
+  return json.data && json.data.value ? json.data.value : null;
+}
+
+async function settings() {
+  const json = await rest({ table: "site_settings", columns: "key,value" });
   const out = {};
   (json.data || []).forEach((r) => (out[r.key] = r.value || {}));
   if (!out.social || !out.contact) throw new Error("could not read the live site settings");
@@ -47,6 +59,7 @@ async function settings() {
 
 (async () => {
   const s = await settings();
+  d = A.merge(D, await saved());
   const index = read("index.html");
   const activate = (html) =>
     html

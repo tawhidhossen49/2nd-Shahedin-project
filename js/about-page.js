@@ -267,6 +267,65 @@
     setMeta('meta[property="og:description"]', "content", d.seo_description);
     setMeta('meta[property="og:image"]', "content", absUrl(d.image_url));
     writeJsonLd();
+    fitName();
+  }
+
+  /* The name is set huge on purpose, which suits one short word. A longer
+     name (a full name, or the page run through Google Translate) is made
+     smaller step by step until it fits in two lines and no word runs past
+     its column. A short name is never touched. */
+  const nameEl = doc.querySelector(".ab-name");
+  const nameBox = nameEl && nameEl.closest(".ab-hero-copy");
+  function fitName() {
+    if (!nameEl || !nameBox) return;
+    nameBox.style.removeProperty("--ab-name-fit");
+    if (!nameBox.clientWidth) return;
+    const lines = () => Math.round(nameEl.getBoundingClientRect().height / (parseFloat(root.getComputedStyle(nameEl).lineHeight) || 1));
+    const overflows = () => nameEl.scrollWidth > nameEl.clientWidth + 1;
+    let size = parseFloat(root.getComputedStyle(nameEl).fontSize);
+    const full = size;
+    // A name that wraps is a long one: it reads better well below the one-word size.
+    if (lines() > 1) { size = full * 0.6; nameBox.style.setProperty("--ab-name-fit", size.toFixed(1) + "px"); }
+    for (let i = 0; i < 40 && size > 36 && (lines() > 2 || overflows()); i++) {
+      size = Math.max(36, size * 0.94);
+      nameBox.style.setProperty("--ab-name-fit", size.toFixed(1) + "px");
+    }
+  }
+
+  /* The hero is drawn for a cut-out portrait (see-through background), which
+     floats and fades into the page. A normal photo has its own background, and
+     fading its edges just looks like a blurry box, so it gets a clean frame
+     instead. A small copy of the image is checked for see-through corners. */
+  const hero = doc.querySelector(".ab-hero");
+  const heroImg = hero && hero.querySelector(".ab-portrait img");
+  function sortPortrait() {
+    const src = heroImg && (heroImg.currentSrc || heroImg.src);
+    if (!src) return;
+    const probe = new root.Image();
+    probe.crossOrigin = "anonymous";
+    probe.onload = () => {
+      let cutout = true;
+      try {
+        const c = doc.createElement("canvas");
+        c.width = c.height = 24;
+        const g = c.getContext("2d");
+        g.drawImage(probe, 0, 0, 24, 24);
+        const px = g.getImageData(0, 0, 24, 24).data;
+        const alpha = (x, y) => px[(y * 24 + x) * 4 + 3];
+        cutout = [alpha(0, 0), alpha(23, 0), alpha(12, 0), alpha(0, 8), alpha(23, 8)].some((a) => a < 200);
+      } catch (e) { /* the image's host refuses the check: keep the cut-out look */ }
+      if ((heroImg.currentSrc || heroImg.src) === src) hero.classList.toggle("ab-hero--photo", !cutout);
+    };
+    probe.src = src;
+  }
+  if (heroImg) { heroImg.addEventListener("load", sortPortrait); if (heroImg.complete) sortPortrait(); }
+  if (nameEl) {
+    let fitQueued = false;
+    const askFit = () => { if (!fitQueued) { fitQueued = true; root.requestAnimationFrame(() => { fitQueued = false; fitName(); }); } };
+    root.addEventListener("resize", askFit);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(askFit);
+    new MutationObserver(askFit).observe(nameEl, { childList: true, characterData: true, subtree: true });
+    fitName();
   }
 
   function writeJsonLd() {

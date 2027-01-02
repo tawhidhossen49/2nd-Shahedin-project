@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS otp_codes (
   phone       VARCHAR(20)  NOT NULL,
   code_hash   CHAR(64)     NOT NULL,
+  prev_code_hash CHAR(64)  NULL,      -- the code before "send again", still accepted (see auth_send_otp)
   full_name   VARCHAR(255) NULL,
   attempts    INT          NOT NULL DEFAULT 0,
   sent_at     DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),

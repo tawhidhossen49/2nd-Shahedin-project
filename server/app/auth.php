@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 const SESSION_DAYS = 30;
 const ADMIN_SESSION_HOURS = 12;
-const OTP_MINUTES = 5;
+const OTP_MINUTES = 10;     // SMS to some operators takes minutes; 5 was too short (2027-01-02)
 const OTP_MAX_TRIES = 5;
 const OTP_VERIFY_PER_IP = 60;     // code checks per address per 10 minutes (mobile networks share addresses)
 
@@ -157,8 +157,17 @@ function auth_send_otp(stdClass $b): array
 
     $code = sprintf('%06d', random_int(0, 999999));
     $name = isset($b->options->data->full_name) ? trim((string)$b->options->data->full_name) : null;
-    q('REPLACE INTO otp_codes (phone, code_hash, full_name, attempts, sent_at, expires_at)
-       VALUES (?, ?, ?, 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6) + INTERVAL ? MINUTE)',
+    /* "Send again" must not kill the code that is still on its way: SMS can arrive
+       minutes late, and the student types whichever code reached them first. So the
+       previous code stays valid next to the new one (until the new one expires).
+       The 5-wrong-tries limit still covers both. Assignments run left to right, so
+       prev_code_hash takes the OLD code_hash and checks the OLD expiry. */
+    q('INSERT INTO otp_codes (phone, code_hash, prev_code_hash, full_name, attempts, sent_at, expires_at)
+       VALUES (?, ?, NULL, ?, 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6) + INTERVAL ? MINUTE)
+       ON DUPLICATE KEY UPDATE
+         prev_code_hash = IF(expires_at > UTC_TIMESTAMP(6), code_hash, NULL),
+         code_hash = VALUES(code_hash), full_name = VALUES(full_name), attempts = 0,
+         sent_at = VALUES(sent_at), expires_at = VALUES(expires_at)',
       [$phone, otp_hash($phone, $code), $name ?: null, OTP_MINUTES]);
     q('INSERT INTO otp_sends (phone, ip) VALUES (?, ?)', [$phone, client_ip()]);
 
@@ -212,7 +221,10 @@ function auth_verify_otp(stdClass $b): array
     $counted = q('UPDATE otp_codes SET attempts = attempts + 1 WHERE phone = ? AND attempts < ? AND expires_at > UTC_TIMESTAMP(6)',
                  [$phone, OTP_MAX_TRIES])->rowCount();
     $row = $counted ? q('SELECT * FROM otp_codes WHERE phone = ?', [$phone])->fetch() : false;
-    if (!$row || !hash_equals($row['code_hash'], otp_hash($phone, $code))) {
+    $typed = otp_hash($phone, $code);
+    $matches = $row && (hash_equals($row['code_hash'], $typed)
+        || (!empty($row['prev_code_hash']) && hash_equals($row['prev_code_hash'], $typed)));
+    if (!$matches) {
         throw new ApiError('Token has expired or is invalid', 403, 'otp_expired');
     }
     // Used once: if a parallel request already used it, this one fails.
